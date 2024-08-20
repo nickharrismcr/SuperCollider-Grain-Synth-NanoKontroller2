@@ -1,500 +1,738 @@
+
 (
-	win:nil,
-	mode:0,
-	scene_items:nil,
-	inst_items:nil,
-	mixer_levels:nil,
-	mixer_pans:nil,
-	mixer_auxs:nil,
-	bank_items:nil,
-	mappings:nil,
-	params:nil,
-	paramsel:nil,
-	mixersel:nil,
-	fxsel:nil,
-	parampanel:nil,
-	mixerpanel:nil,
-	fxparams:nil,
-	fxpanel:nil,
-	multi:nil,
-	playing:false,
-	orange:Color.new255(255,105,0),
-	darkorange:Color.new255(170,50,0),
-	darkgreen:Color.new255(0,70,0),
-	green:Color.new255(0,200,0),
-	khaki:Color.new255(50,50,0),
-	darkblue:Color.new255(0,0,150),
-	trace:true,
-	m_trace: {
-		arg self,txt;
-		(self.trace).if { txt.debug("GUI"); };
-	},
-	// construct the gui
-	m_init: {
-		arg self,multi,mappings,fx_mappings;
 
-		var l_scene_item_panel, l_bank_item_panel, l_inst_item_panel, l_cont_list;
-		var l_inst, l_scene_items, l_bank_items, l_inst_items;
-		var l_randomize_button, l_load_patch_button, l_save_patch_button;
-		var l_record_button, l_load_file_button, l_reset_button;
-		var l_play_from_disk_button;
-		var l_counter,l_panel2,l_ccname;
+win:nil,
+mode:0,
+scene_items:nil,
+inst_items:nil,
+level_meters:nil,
+mixer_levels:nil,
+mixer_pans:nil,
+mixer_auxs:nil,
+mixer_aux2s:nil,
+bank_items:nil,
+mappings:nil,
+params:nil,
+paramsel:nil,
+mixersel:nil,
+fxsel:nil,
+fx2sel:nil,
+parampanel:nil,
+mixerpanel:nil,
+fxparams:nil,
+fxpanel:nil,
+fx2params:nil,
+fx2panel:nil,
+sequencer:nil,
+seq_buttons:nil,
+seq_rows:16,
+seq_columns:16,
+seq_steps:nil,
+seq_mode:nil,
+seq_active:nil,
+seq_latch:nil,
+seq_ramp_up:nil,
+seq_ramp_down:nil,
+seq_tempo_division:nil,
+seq_tempo_divisions:['1/16','1/8','1/4','1/2','1','1.','2','3','4','5','6'],
+multi:nil,
+playing:false,
+orange:Color.new255(255,105,0),
+darkorange:Color.new255(170,50,0),
+darkgreen:Color.new255(0,120,0),
+green:Color.new255(0,200,0),
+greyblue:Color.new255(42,85,117),
+darkblue:Color.new255(0,150,150),
+darkred:Color.new255(100,0,0),
+blue:Color.new255(0,155,255),
+lightblue:Color.new255(0,255,255),
+trace:true,
 
-		self.m_trace("init_gui");
-		self.win = Window.new("NanoKontrol 2 Granulator", Rect(50, 50, 1400, 800), false).front;
-		self.win.background = Color.grey(0.1, 0.9);
+m_trace: {
+	arg self, txt;
+	(self.trace).if { txt.debug("GUI"); };
+},
+// construct the gui
+m_init: {
+	arg self, multi,mappings,fx_mappings,fx2_mappings;
 
-		self.multi=multi;
-		self.mixerchans=Array.new(8);
-		self.params=Dictionary.new();
-		self.fxparams=Dictionary.new();
-		self.mappings=mappings;
-		
-		self.paramsel=StaticText.new(self.win,Rect(33,380,120,20)).background_(self.khaki).stringColor_(Color.black).align_(\center);
-		self.paramsel.string_("Instrument");
-		self.paramsel.font = Font("Monaco",10);
-		self.paramsel.mouseDownAction={
-			arg view,x,y,modifiers,buttonNumber,clickCount;
-			NotificationCenter.notify(\gui,\gui_sel,0);
-		};
+	var l_scene_item_panel, l_bank_item_panel, l_inst_item_panel, l_cont_list;
+	var l_inst_level_panel;
+	var l_inst, l_scene_items, l_bank_items, l_inst_items;
+	var l_randomize_button, l_load_patch_button, l_save_patch_button;
+	var l_record_button, l_load_file_button, l_reset_button;
+	var l_play_from_disk_button;
+	var l_counter,l_panel2,l_panel3,l_ccname;
+	var l_bpm,l_bpm_label;
+	var l_ramp_up_label,l_ramp_down_label;
 
-		self.mixersel=StaticText.new(self.win,Rect(158,380,120,20)).background_(self.darkblue).stringColor_(Color.black).align_(\center);
-		self.mixersel.string_("Mixer");
-		self.mixersel.font = Font("Monaco",10);
-		self.mixersel.mouseDownAction={
-			arg view,x,y,modifiers,buttonNumber,clickCount;
-			NotificationCenter.notify(\gui,\gui_sel,1);
-		};
+	self.m_trace("init_gui");
+	self.win = Window.new("NanoKontrol 2 Granulator", Rect(50, 50, 1400, 800), false).front;
+	self.win.background = Color.grey(0.1, 0.9);
 
-		self.fxsel=StaticText.new(self.win,Rect(282,380,120,20)).background_(self.darkgreen).stringColor_(Color.black).align_(\center);
-		self.fxsel.string_("FX");
-		self.fxsel.font = Font("Monaco",10);
-		self.fxsel.mouseDownAction={
-			arg view,x,y,modifiers,buttonNumber,clickCount;
-			NotificationCenter.notify(\gui,\gui_sel,2);
-		};
+	self.multi=multi;
+	self.mixerchans=Array.new(8);
+	self.params=Dictionary.new();
+	self.fxparams=Dictionary.new();
+	self.fx2params=Dictionary.new();
+	self.mappings=mappings;
 
-		self.parampanel=CompositeView.new(self.win,Rect(30,400,1000,550));
-		self.parampanel.decorator=FlowLayout(self.parampanel.bounds);
+	self.paramsel=StaticText.new(self.win,Rect(33,380,120,20)).background_(self.greyblue).stringColor_(Color.black).align_(\center);
+	self.paramsel.string_("Instrument");
+	self.paramsel.font = Font("Monaco",10);
+	self.paramsel.mouseDownAction={
+		arg  view,x,y,modifiers,buttonNumber,clickCount;
+		NotificationCenter.notify(\gui,\gui_sel,0);
+	};
 
-		// controllers are in a dictionary, which is unordered.
-		// we need to sort them by the controllers \order property before adding to the guinst.
+	self.mixersel=StaticText.new(self.win,Rect(158,380,120,20)).background_(self.darkblue).stringColor_(Color.black).align_(\center);
+	self.mixersel.string_("Mixer");
+	self.mixersel.font = Font("Monaco",10);
+	self.mixersel.mouseDownAction={
+		arg  view,x,y,modifiers,buttonNumber,clickCount;
+		NotificationCenter.notify(\gui,\gui_sel,1);
+	};
 
-		l_cont_list = Array.new;
-		mappings.m_get_all().collect({
-			|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
-		});
+	self.fxsel=StaticText.new(self.win,Rect(282,380,120,20)).background_(self.darkgreen).stringColor_(Color.black).align_(\center);
+	self.fxsel.string_("Reverb");
+	self.fxsel.font = Font("Monaco",10);
+	self.fxsel.mouseDownAction={
+		arg  view,x,y,modifiers,buttonNumber,clickCount;
+		NotificationCenter.notify(\gui,\gui_sel,2);
+	};
 
-		l_counter=0;
-		l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
+	self.fx2sel=StaticText.new(self.win,Rect(407,380,120,20)).background_(self.darkred).stringColor_(Color.black).align_(\center);
+	self.fx2sel.string_("Echo");
+	self.fx2sel.font = Font("Monaco",10);
+	self.fx2sel.mouseDownAction={
+		arg  view,x,y,modifiers,buttonNumber,clickCount;
+		NotificationCenter.notify(\gui,\gui_sel,3);
+	};
 
-			arg x;
-			var l_controller,l_name,l_text,l_bar;
+	self.parampanel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.parampanel.decorator=FlowLayout(self.parampanel.bounds);
 
-			l_controller=x[1];
-			l_name=l_controller[\name];
+	// controllers are in a dictionary, which is unordered.
+	// we need to sort them by the controllers \order property before adding to the guinst.
+	self.m_trace("init_gui controllers");
+	l_cont_list = Array.new;
+	mappings.m_get_all().collect({
+		|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
+	});
 
-			if ((l_counter == 0 ), {
-				l_panel2=CompositeView.new(self.parampanel,Rect(0,0,120,150)).background_(self.khaki);
-				l_panel2.decorator=FlowLayout(l_panel2.bounds);
-			});
+	l_counter=0;
+	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
 
-			l_text=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
-			l_text.font = Font("Monaco",10);
-			l_text.string_(l_name);
-			if ((l_name == nil ), { l_text.visible_(false); });
+		arg  x;
+		var l_controller,l_name,l_text,l_bar;
 
-			l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
-			l_text.string_("%".format(l_controller[\init]));
-			l_text.font = Font("Monaco",10);
-			if ((l_name == nil ), { l_text.visible_(false); });
+		l_controller=x[1];
+		l_name=l_controller[\name];
 
-			if (( l_name != nil ), {
-				l_bar=self.m_hbar_proto().copy;
-				l_ccname=self.mappings.m_get_param(l_name);
-				l_bar.addit(l_panel2,Rect(0,0,88,20),l_ccname,self.orange,\control_change);
-				l_bar.updateit(0.5); 
-			});
-			self.params.put(l_name,[ l_text,l_bar ]);
-
-			l_counter = l_counter + 1;
-			if ((l_counter == 3 ), { l_counter = 0; } );
-		});
-
-
-		self.mixerpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
-		self.mixerpanel.decorator=FlowLayout(self.mixerpanel.bounds);
-		self.mixerpanel.visible_(false);
-
-		l_counter=0;
-		8.do {
-			arg i;
-			var l_controller,l_name,l_text,l_item;
-
-			l_panel2=CompositeView.new(self.mixerpanel,Rect(0,0,120,150)).background_(self.darkblue);
+		if ((l_counter == 0 ), {
+			l_panel2=CompositeView.new(self.parampanel,Rect(0,0,120,150)).background_(self.greyblue);
 			l_panel2.decorator=FlowLayout(l_panel2.bounds);
-			l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
-			l_item.font = Font("Monaco",10);
-			l_item.string_("Level %".format(i+1));
-			l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
-			l_text.string_("64");
-			l_text.font = Font("Monaco",10);
-			l_item=self.m_hbar_proto().copy;
-			l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.orange,\level_change);
-			l_item.updateit(1.0); 
-			self.mixer_levels = self.mixer_levels.add([l_text,l_item]);
-
-
-			l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
-			l_item.font = Font("Monaco",10);
-			l_item.string_("Pan %".format(i+1));
-			l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
-			l_text.string_("64");
-			l_item=self.m_hbar_proto().copy;
-			l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.orange,\pan_change);
-			l_item.updateit(0.5); 
-			self.mixer_pans = self.mixer_pans.add([l_text,l_item]);
-
-
-			l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
-			l_item.font = Font("Monaco",10);
-			l_item.string_("Aux send %".format(i+1));
-			l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
-			l_text.string_("0");
-			l_item=self.m_hbar_proto().copy;
-			l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.orange,\aux_change);
-			l_item.updateit(0.0); 
-			self.mixer_auxs = self.mixer_auxs.add([l_text,l_item]);
-		};
-
-		self.fxpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
-		self.fxpanel.decorator=FlowLayout(self.fxpanel.bounds);
-
-		l_cont_list = Array.new;
-		fx_mappings.m_get_all().collect({
-			|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
 		});
 
-		l_counter=0;
-		l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
+		l_text=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_text.font = Font("Monaco",10);
+		l_text.string_(l_name);
+		if ((l_name == nil ), { l_text.visible_(false); });
 
-			arg x;
-			var l_controller,l_name,l_text,l_bar;
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("%".format(l_controller[\init]));
+		l_text.font = Font("Monaco",10);
+		if ((l_name == nil ), { l_text.visible_(false); });
 
-			# z,l_controller = x; 
-			l_name=l_controller[\name];
-
-			if ((l_counter == 0 ), {
-				l_panel2=CompositeView.new(self.fxpanel,Rect(0,0,120,150)).background_(self.darkgreen);
-				l_panel2.decorator=FlowLayout(l_panel2.bounds);
-			});
-
-			l_text=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
-			l_text.font = Font("Monaco",10);
-			l_text.string_(l_name);
-			if ((l_name == nil ), { l_text.visible_(false); });
-
-			l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
-			l_text.string_("%".format(l_controller[\init]));
-			l_text.font = Font("Monaco",10);
-			if ((l_name == nil ), { l_text.visible_(false); });
-
-			if (( l_name != nil ), {
-				l_bar=self.m_hbar_proto().copy;
-				l_bar.addit(l_panel2,Rect(0,0,88,20),l_name,self.orange,\fx_change);
-				l_bar.updateit(0.5); 
-			});
-			self.fxparams.put(l_name,[ l_text,l_bar ]);
-			l_counter = l_counter + 1;
-			if ((l_counter == 3 ), { l_counter = 0; } );
-
+		if (( l_name != nil ), {
+			self.m_trace("Add %".format(l_name));
+			l_bar=self.m_hbar_proto().copy;
+			l_ccname=self.mappings.m_get_param(l_name);
+			l_bar.addit(l_panel2,Rect(0,0,88,20),l_ccname,self.blue,\control_change);
+			l_bar.updateit(0.5);
 		});
-		self.fxpanel.visible_(false);
+		self.params.put(l_name,[ l_text,l_bar ]);
+
+		l_counter = l_counter + 1;
+		if ((l_counter == 3 ), { l_counter = 0; } );
+	});
+
+	self.m_trace("init_gui mixer");
+	self.mixerpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.mixerpanel.decorator=FlowLayout(self.mixerpanel.bounds);
+	self.mixerpanel.visible_(false);
+
+	l_counter=0;
+	8.do {
+		arg  i;
+		var l_controller,l_name,l_text,l_item;
+
+		l_panel2=CompositeView.new(self.mixerpanel,Rect(0,0,120,200)).background_(self.darkblue);
+		l_panel2.decorator=FlowLayout(l_panel2.bounds);
+		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("Level %".format(i+1));
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("64");
+		l_text.font = Font("Monaco",10);
+		l_item=self.m_hbar_proto().copy;
+		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\level_change);
+		l_item.updateit(1.0);
+		self.mixer_levels = self.mixer_levels.add([l_text,l_item]);
 
 
+		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("Pan %".format(i+1));
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("64");
+		l_item=self.m_hbar_proto().copy;
+		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\pan_change);
+		l_item.updateit(0.5);
+		self.mixer_pans = self.mixer_pans.add([l_text,l_item]);
 
-		l_scene_item_panel=CompositeView.new(self.win,Rect(30,730,1400,25));
-		l_scene_item_panel.decorator=FlowLayout(l_scene_item_panel.bounds);
 
-		self.scene_items=Array.fill(8, {
-			|i|
-			var l_item;
-			l_item=StaticText.new(l_scene_item_panel,50@20).background_(self.darkgreen).string_("scene %".format(i+1)).align_(\center);
-			l_item.font = Font("Monaco",10);
+		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("Aux send %".format(i+1));
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("0");
+		l_item=self.m_hbar_proto().copy;
+		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\aux_change);
+		l_item.updateit(0.0);
+		self.mixer_auxs = self.mixer_auxs.add([l_text,l_item]);
+
+		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("Aux2 send %".format(i+1));
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("0");
+		l_item=self.m_hbar_proto().copy;
+		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\aux2_change);
+		l_item.updateit(0.0);
+		self.mixer_aux2s = self.mixer_aux2s.add([l_text,l_item]);
+	};
+
+	self.m_trace("init_gui fx");
+	self.fxpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.fxpanel.decorator=FlowLayout(self.fxpanel.bounds);
+
+	l_cont_list = Array.new;
+	fx_mappings.m_get_all().collect({
+		|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
+	});
+
+	l_counter=0;
+	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
+
+		arg  x;
+		var l_controller,l_name,l_text,l_bar;
+
+		# z,l_controller = x;
+		l_name=l_controller[\name];
+
+		if ((l_counter == 0 ), {
+			l_panel2=CompositeView.new(self.fxpanel,Rect(0,0,120,150)).background_(self.darkgreen);
+			l_panel2.decorator=FlowLayout(l_panel2.bounds);
 		});
 
-		l_bank_item_panel=CompositeView.new(self.win,Rect(30,760,900,25));
-		l_bank_item_panel.decorator=FlowLayout(l_bank_item_panel.bounds);
+		l_text=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_text.font = Font("Monaco",10);
+		l_text.string_(l_name);
+		if ((l_name == nil ), { l_text.visible_(false); });
 
-		self.bank_items=Array.fill(8, {
-			|i|
-			var l_item;
-			l_item=StaticText.new(l_bank_item_panel,50@20).background_(self.darkblue).string_("bank %".format(i+1)).align_(\center);
-			l_item.font = Font("Monaco",10);
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("%".format(l_controller[\init]));
+		l_text.font = Font("Monaco",10);
+		if ((l_name == nil ), { l_text.visible_(false); });
+
+		if (( l_name != nil ), {
+			l_bar=self.m_hbar_proto().copy;
+			l_bar.addit(l_panel2,Rect(0,0,88,20),l_name,self.blue,\fx_change);
+			l_bar.updateit(0.5);
+		});
+		self.fxparams.put(l_name,[ l_text,l_bar ]);
+		l_counter = l_counter + 1;
+		if ((l_counter == 3 ), { l_counter = 0; } );
+
+	});
+	self.fxpanel.visible_(false);
+
+	self.m_trace("init_gui fx2");
+	self.fx2panel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.fx2panel.decorator=FlowLayout(self.fx2panel.bounds);
+
+	l_cont_list = Array.new;
+	fx2_mappings.m_get_all().collect({
+		|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
+	});
+
+	l_counter=0;
+	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
+
+		arg  x;
+		var l_controller,l_name,l_text,l_bar;
+
+		# z,l_controller = x;
+		l_name=l_controller[\name];
+
+		if ((l_counter == 0 ), {
+			l_panel3=CompositeView.new(self.fx2panel,Rect(0,0,120,150)).background_(self.darkred);
+			l_panel3.decorator=FlowLayout(l_panel3.bounds);
 		});
 
-		l_inst_item_panel=CompositeView.new(self.win,Rect(30,0,900,25));
-		l_inst_item_panel.decorator=FlowLayout(l_bank_item_panel.bounds);
+		l_text=StaticText.new(l_panel3,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_text.font = Font("Monaco",10);
+		l_text.string_(l_name);
+		if ((l_name == nil ), { l_text.visible_(false); });
 
-		self.inst_items=Array.fill(8, {
-			|i|
-			var l_item;
-			l_item=StaticText.new(l_inst_item_panel,50@20).background_(self.orange).string_("inst %".format(i+1)).align_(\center);
-			l_item.font = Font("Monaco",10);
-			l_item.mouseDownAction={
-				arg view,x,y,modifiers,buttonNumber,clickCount;
+		l_text=StaticText.new(l_panel3,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("%".format(l_controller[\init]));
+		l_text.font = Font("Monaco",10);
+		if ((l_name == nil ), { l_text.visible_(false); });
+
+		if (( l_name != nil ), {
+			l_bar=self.m_hbar_proto().copy;
+			l_bar.addit(l_panel3,Rect(0,0,88,20),l_name,self.blue,\fx2_change);
+			l_bar.updateit(0.1);
+		});
+		self.fx2params.put(l_name,[ l_text,l_bar ]);
+		l_counter = l_counter + 1;
+		if ((l_counter == 3 ), { l_counter = 0; } );
+
+	});
+	self.fx2panel.visible_(false);
+	/*		l_bank_item_panel=CompositeView.new(self.win,Rect(30,760,900,25));
+	l_bank_item_panel.decorator=FlowLayout(l_bank_item_panel.bounds);
+
+	self.bank_items=Array.fill(8, {
+	|i|
+	var l_item;
+	l_item=StaticText.new(l_bank_item_panel,50@20).background_(self.blue).string_("bank %".format(i+1)).align_(\center);
+	l_item.font = Font("Monaco",10);
+	});*/
+
+	self.m_trace("init_gui insts");
+	l_inst_item_panel=CompositeView.new(self.win,Rect(30,0,900,25));
+	l_inst_item_panel.decorator=FlowLayout(l_inst_item_panel.bounds);
+
+	self.inst_items=Array.fill(8, {
+		|i|
+		var l_item;
+		l_item=StaticText.new(l_inst_item_panel,50@20).background_(self.blue).string_("inst %".format(i+1)).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.mouseDownAction={
+			arg  view,x,y,modifiers,buttonNumber,clickCount,inst;
+			if (( buttonNumber == 0 ),{
 				NotificationCenter.notify(\gui,\inst_sel,i);
-			};
-		});
-
-		//update_gui_bank_items.(inst);
-		self.m_update_gui_inst_items();
-
-		l_play_from_disk_button=Button.new(self.win,Rect(700,760,70,20));
-		l_play_from_disk_button.states_([[ "Play", self.orange, Color.black ], [ "Stop", Color.black, self.orange ]]);
-		l_play_from_disk_button.font = Font("Monaco",10);
-		l_play_from_disk_button.action = {
-			|view|
-			if ((self.playing.not), {
-				FileDialog.new({ |paths|
-					NotificationCenter.notify(\gui,\toggle_play,paths[0]);
-				},
-				nil,
-				0,
-				0
-				);
-				self.playing=true;
-			},{
-				NotificationCenter.notify(\gui,\toggle_play,"");
-				self.playing=false;
+			});
+			if ((buttonNumber == 1 ),{
+				inst=self.multi.m_get(i);
+				if ((inst!=nil),{
+					inst.m_toggle_mute();
+				});
 			});
 		};
+	});
 
-		l_randomize_button=Button.new(self.win,Rect(800,760,70,20));
-		l_randomize_button.font = Font("Monaco",10);
-		l_randomize_button.states_([[ "Random", Color.cyan, Color.black ]]);
-		l_randomize_button.action = {
-			|view|
-			self.multi.m_randomize_active();
+	l_inst_level_panel=CompositeView.new(self.win,Rect(30,30,900,90));
+	l_inst_level_panel.decorator=FlowLayout(l_inst_level_panel.bounds);
+
+	self.level_meters=Array.fill(8, {
+		|i|
+		var l_item;
+		l_item=LevelIndicator.new(l_inst_level_panel,50@80);
+		l_item.warning = -6.dbamp;
+		l_item.critical = -3.dbamp;
+		l_item.drawsPeak = true;
+		l_item.style = \led;
+		l_item.stepWidth = 1;
+		l_item.background = Color.clear;
+		l_item.numTicks = 11;
+		l_item.meterColor = self.blue;
+		l_item.warningColor = self.lightblue;
+		l_item.criticalColor = Color.white;
+		l_item;
+	});
+
+	//update_gui_bank_items.(inst);
+	self.m_update_gui_inst_items();
+
+	self.m_trace("init_gui scenes");
+
+	l_scene_item_panel=CompositeView.new(self.win,Rect(30,130,1400,25));
+	l_scene_item_panel.decorator=FlowLayout(l_scene_item_panel.bounds);
+
+	self.scene_items=Array.fill(16, {
+		|i|
+		var l_item;
+		l_item=StaticText.new(l_scene_item_panel,50@20).background_(self.darkgreen).string_("scene %".format(i+1)).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.mouseDownAction={
+			arg  view,x,y,modifiers,buttonNumber,clickCount;
+			if ((buttonNumber == 0 ), {
+				NotificationCenter.notify(\gui,\scene_sel,i);
+			});
+			if ((buttonNumber == 1 ), {
+				NotificationCenter.notify(\gui,\scene_store,i);
+			});
 		};
+	});
 
 
-		l_save_patch_button=Button.new(self.win,Rect(900,760,70,20));
-		l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
-		l_save_patch_button.font = Font("Monaco",10);
-		l_save_patch_button.action = {
-			|view|
-			FileDialog.new({ |paths|
-				self.multi.m_save_patch(paths[0]);
-			},
-			nil,
-			0,
-			1,
-			false,
-			"C:\Users\nick\Documents\SC"
-			);
+	// sequencer
+
+	self.sequencer=CompositeView.new(self.win,Rect(1050,400,336,336));
+	self.sequencer.decorator=FlowLayout(self.sequencer.bounds);
+
+	self.seq_buttons=Array2D.new(self.seq_rows,self.seq_columns);
+	self.seq_rows.do {
+		arg  r;
+
+		self.seq_columns.do {
+			arg  c;
+			var l_item,l_bg;
+			l_item=StaticText.new(self.sequencer,16@16).background_(self.darkblue );
+			l_item.mouseDownAction={
+				arg  view,x,y,modifiers,buttonNumber,clickCount,inst;
+				if (( buttonNumber == 0 ),{
+					self.multi.m_active().m_toggle_seq(r,c);
+				});
+			};
+			self.seq_buttons.put(r,c,l_item);
 		};
+	};
 
+	self.seq_tempo_division=PopUpMenu(self.win,Rect(1050,380,60,20));
+	self.seq_tempo_division.items = self.seq_tempo_divisions;
+	self.seq_tempo_division.background = Color.black;
+	self.seq_tempo_division.stringColor = Color.white;
+	self.seq_tempo_division.action={
+		arg  view;
+		self.multi.m_set_seq_tempo_division(view.item);
+	};
 
+	l_bpm_label = StaticText.new(self.win,Rect(1070,0,30,20));
+	l_bpm_label.background = Color.black;
+	l_bpm_label.stringColor = Color.white;
+	l_bpm_label.string = "BPM";
 
-		l_load_patch_button=Button.new(self.win,Rect(1000,760,70,20));
-		l_load_patch_button.states_([[ "Load", Color.blue, Color.black]]);
-		l_load_patch_button.font = Font("Monaco",10);
-		l_load_patch_button.action = {
-			|view|
+	l_bpm = NumberBox.new(self.win,Rect(1120,0,40,20));
+	l_bpm.step_(1);
+	l_bpm.value_(60.0);
+	l_bpm.background = self.darkblue;
+	l_bpm.normalColor = Color.white;
+	l_bpm.action={
+		arg  view;
+		NotificationCenter.notify(\gui,\bpm_change,view.value);
+	};
+
+	self.seq_steps = NumberBox.new(self.win,Rect(1120,380,40,20));
+	self.seq_steps.step_(1);
+	self.seq_steps.value_(16);
+	self.seq_steps.clipLo_(1.0);
+	self.seq_steps.clipHi_(16.0);
+	self.seq_steps.background = Color.black;
+	self.seq_steps.normalColor = Color.white;
+	self.seq_steps.action={
+		arg  view;
+		self.multi.m_set_seq_steps(view.value.asInteger);
+	};
+
+	self.seq_active=Button.new(self.win,Rect(1170,380,40,20));
+	self.seq_active.font = Font("Monaco",10);
+	self.seq_active.states_([[ "Off", Color.white, Color.black ],[ "On", Color.black, Color.white ]]);
+	self.seq_active.action={
+		self.multi.m_toggle_seq_active();
+	};
+
+	self.seq_mode=PopUpMenu(self.win,Rect(1220,380,80,20));
+	self.seq_mode.items = [ "step", "random" ];
+	self.seq_mode.background = Color.black;
+	self.seq_mode.stringColor = Color.white;
+	self.seq_mode.action={
+		arg  view;
+		self.multi.m_set_seq_mode(view.item.asSymbol);
+	};
+
+	self.seq_latch=Button.new(self.win,Rect(1320,380,50,20));
+	self.seq_latch.font = Font("Monaco",10);
+	self.seq_latch.states_([[ "Latch", Color.white, Color.black ],[ "Latch", Color.black, Color.white ]]);
+	self.seq_latch.action={
+		self.multi.m_toggle_seq_latch();
+	};
+
+	l_ramp_up_label = StaticText.new(self.win,Rect(1050,725,50,20));
+	l_ramp_up_label.background = Color.black;
+	l_ramp_up_label.stringColor = Color.white;
+	l_ramp_up_label.string = "Ramp up";
+
+	self.seq_ramp_up = NumberBox.new(self.win,Rect(1110,725,50,20));
+	self.seq_ramp_up.step_(1);
+	self.seq_ramp_up.value_(50);
+	self.seq_ramp_up.clipLo_(1);
+	self.seq_ramp_up.clipHi_(99);
+	self.seq_ramp_up.background = self.darkgreen;
+	self.seq_ramp_up.normalColor = Color.white;
+	self.seq_ramp_up.action={
+		arg  view;
+		self.multi.m_set_seq_mute_ramp_up(view.value);
+	};
+
+	l_ramp_down_label = StaticText.new(self.win,Rect(1180,725,50,20));
+	l_ramp_down_label.background = Color.black;
+	l_ramp_down_label.stringColor = Color.white;
+	l_ramp_down_label.string = "Ramp dn";
+
+	self.seq_ramp_down = NumberBox.new(self.win,Rect(1240,725,50,20));
+	self.seq_ramp_down.step_(1);
+	self.seq_ramp_down.value_(50);
+	self.seq_ramp_down.clipLo_(1);
+	self.seq_ramp_down.clipHi_(99);
+	self.seq_ramp_down.background = self.darkgreen;
+	self.seq_ramp_down.normalColor = Color.white;
+	self.seq_ramp_down.action={
+		arg  view;
+		self.multi.m_set_seq_mute_ramp_down(view.value);
+	};
+
+	// main functions
+
+	l_play_from_disk_button=Button.new(self.win,Rect(30,760,70,20));
+	l_play_from_disk_button.states_([[ "Play", self.orange, Color.black ], [ "Stop", Color.black, self.orange ]]);
+	l_play_from_disk_button.font = Font("Monaco",10);
+	l_play_from_disk_button.action={
+		|view|
+		if ((self.playing.not), {
 			FileDialog.new({ |paths|
-				self.multi.m_load_patch(paths[0]);
-			},
-			nil,
-			0,
-			0,
-			false,
-			"C:\Users\nick\Documents\SC"
-			);
-		};
-
-		l_load_file_button=Button.new(self.win,Rect(1100,760,70,20));
-		l_load_file_button.states_([[ "New Sample", Color.yellow, Color.black ]]);
-		l_load_file_button.font = Font("Monaco",10);
-		l_load_file_button.action = {
-			|view|
-			FileDialog.new({ |paths|
-				l_inst=self.multi.m_active();
-				l_inst.m_replace_soundfile(paths[0]);
+				NotificationCenter.notify(\gui,\toggle_play,paths[0]);
 			},
 			nil,
 			0,
 			0
 			);
-		};
-
-
-
-		l_record_button=Button.new(self.win,Rect(1200,760,70,20));
-		l_record_button.states_([[ "Record", Color.white, Color.black ], [ "Stop", Color.black, Color.red ]]);
-		l_record_button.font = Font("Monaco",10);
-		l_record_button.action = {
-			|view|
-			NotificationCenter.notify(\gui,\toggle_record);
-		};
-
-		l_reset_button=Button.new(self.win,Rect(1300,760,70,20));
-		l_reset_button.states_([[ "Reset", Color.magenta, Color.black ]]);
-		l_reset_button.font = Font("Monaco",10);
-		l_reset_button.action = {
-			|view|
-			NotificationCenter.notify(\gui,\reset);
-		};
-
-		self.win.front;
-
-		NotificationCenter.register(\inst,\cc_change,self.win, {
-			arg name,val,matched;
-			self.m_update_inst_gui(name,val,matched);
+			self.playing=true;
+		},{
+			NotificationCenter.notify(\gui,\toggle_play,"");
+			self.playing=false;
 		});
+	};
 
-		NotificationCenter.register(\fx,\cc_change,self.win, {
-			arg name,val,matched;
-			self.m_update_fx_gui(name,val,matched);
-		});
+	l_randomize_button=Button.new(self.win,Rect(130,760,70,20));
+	l_randomize_button.font = Font("Monaco",10);
+	l_randomize_button.states_([[ "Random", Color.cyan, Color.black ]]);
+	l_randomize_button.action={
+		|view|
+		self.multi.m_randomize_active();
+	};
 
-		NotificationCenter.register( \multi, \changed_inst, self.win, {
-			arg id;
 
-			self.m_update_gui_inst_items();
-			self.m_update_gui_grain_window(self.multi.m_active());
-			self.m_update_gui_scene_items(self.multi.m_active());
-			self.mappings.m_clear_all_matches();
-		});
+	l_save_patch_button=Button.new(self.win,Rect(230,760,70,20));
+	l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
+	l_save_patch_button.font = Font("Monaco",10);
+	l_save_patch_button.action={
+		|view|
+		FileDialog.new({ |paths|
+			self.multi.m_save_patch(paths[0]);
+		},
+		nil,
+		0,
+		1,
+		false,
+		"C:\Users\nick\Documents\SC"
+		);
+	};
 
-		NotificationCenter.register( \multi, \save_scene, self.win, {
-			arg inst;
-			self.m_update_gui_scene_items(inst);
-		});
 
-		NotificationCenter.register( \multi, \load_scene, self.win, {
-			arg inst;
-			self.m_update_gui_scene_items(inst);
-		});
 
-		NotificationCenter.register( \multi, \grain_window, self.win, {
-			arg inst;
-			self.m_update_gui_grain_window(inst);
-		});
+	l_load_patch_button=Button.new(self.win,Rect(330,760,70,20));
+	l_load_patch_button.states_([[ "Load", Color.blue, Color.black]]);
+	l_load_patch_button.font = Font("Monaco",10);
+	l_load_patch_button.action={
+		|view|
+		FileDialog.new({ |paths|
+			self.multi.m_load_patch(paths[0]);
+		},
+		nil,
+		0,
+		0,
+		false,
+		"C:\Users\nick\Documents\SC"
+		);
+	};
 
-		NotificationCenter.register( \inst, \mixchange, self.win, {
-			self.m_update_mixer();
-		});
+	l_load_file_button=Button.new(self.win,Rect(430,760,70,20));
+	l_load_file_button.states_([[ "New Sample", Color.yellow, Color.black ]]);
+	l_load_file_button.font = Font("Monaco",10);
+	l_load_file_button.action={
+		|view|
+		FileDialog.new({ |paths|
+			l_inst=self.multi.m_active();
+			l_inst.m_replace_soundfile(paths[0]);
+		},
+		nil,
+		0,
+		0
+		);
+	};
 
-		self.m_trace("init_gui done");
-		// prevent rescheduling
-		nil;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// get the gui mode
-	m_get_mode: {
-		arg self;
-		self.mode;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// update the gui mode
-	m_set_mode: {
-		arg self,mode;
-		self.mode=mode;
-		self.m_show_mixer();
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// update the scene buttons ( active, in use, unused )
-	m_update_gui_scene_items: {
 
-		arg self,inst;
-		var snap;
 
-		{
-			self.m_trace("update_gui_scene_items");
-			self.scene_items.do {
+	l_record_button=Button.new(self.win,Rect(530,760,70,20));
+	l_record_button.states_([[ "Record", Color.white, Color.black ], [ "Stop", Color.black, Color.red ]]);
+	l_record_button.font = Font("Monaco",10);
+	l_record_button.action={
+		|view|
+		NotificationCenter.notify(\gui,\toggle_record);
+	};
 
-				arg x,i;
+	l_reset_button=Button.new(self.win,Rect(630,760,70,20));
+	l_reset_button.states_([[ "Reset", Color.magenta, Color.black ]]);
+	l_reset_button.font = Font("Monaco",10);
+	l_reset_button.action={
+		|view|
+		NotificationCenter.notify(\gui,\reset);
+	};
 
-				x.background_(self.darkgreen);
-				snap=inst.scenes[i+(inst.bank*8)];
+	self.win.front;
 
-				if (( snap != nil ),{
+	NotificationCenter.register(\inst,\cc_change,self.win, {
+		arg  name,val,matched;
+	
+		self.m_update_inst_gui(name,val,matched);
+	});
 
-					self.scene_items[i].background_(self.green);
+	NotificationCenter.register(\fx,\cc_change,self.win, {
+		arg  name,val,matched;
+		self.m_update_fx_gui(name,val,matched);
+	});
 
-					if (( inst.scene != nil), {
+	NotificationCenter.register(\fx2,\cc_change,self.win, {
+		arg  name,val,matched;
+		self.m_update_fx2_gui(name,val,matched);
+	});
 
-						if ( ( (( 8 * inst.bank) + i ) == inst.scene ), {
-							self.scene_items[i].background_(Color.cyan);
-						})
-					});
-				});
-			};
-			self.m_trace("update_gui_scene_items done");
-		}.defer;
-	},
+	NotificationCenter.register( \multi, \changed_inst, self.win, {
+		arg  id;
+		self.m_changed_inst();
 
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// update the sample position cursor 
-	m_update_gui_play_pos: {
+	});
 
-		arg self,inst_id,framepos;
-		{
-			var inst;
+	NotificationCenter.register( \multi, \save_scene, self.win, {
+		arg  inst;
+		self.m_update_gui_scene_items(inst);
+	});
 
-			inst=self.multi.list[inst_id];
-			inst.soundFileView.setSelection(1, [ framepos.floor,(inst.soundFile.numFrames/1100) ]);
-		}.defer;
-	},
+	NotificationCenter.register( \multi, \load_scene, self.win, {
+		arg  inst;
+		var active=self.multi.m_active();
+		self.m_update_gui_scene_items(active);
+	});
 
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// refresh the slider position etc of a gui inst parameter item
-	m_update_inst_gui: {
+	NotificationCenter.register( \multi, \grain_window, self.win, {
+		arg  inst;
+		self.m_update_gui_grain_window(inst);
+	});
 
-		arg self, param , val, matched ;
-		{
-			var item,text,bar;
-			self.m_trace("update_gui_inst_param v % p % m % ".format(val,param,matched));
+	NotificationCenter.register( \inst, \mixchange, self.win, {
+		self.m_update_mixer();
+	});
 
-			if (( param != nil ),{
-				item=self.params.at(param);
-				if (( item != nil ), {
+	self.m_trace("init_gui done");
+	// prevent rescheduling
+	nil;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+m_changed_inst:{
 
-					# text, bar = item;
-					if (( val != nil), {
-						text.string_("%".format(val));
-						bar.updateit(val.linlin(0,127,0.0,1.0));
-					});
+	arg self;
+	var active=self.multi.m_active();
+	self.m_update_gui_inst_items();
+	self.m_update_gui_grain_window(active);
+	self.m_update_gui_scene_items(active);
+	self.m_clear_mappings();
+	self.seq_ramp_up.value_(active.seq_mute_ramp_up );
+	self.seq_ramp_down.value_(active.seq_mute_ramp_down );
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+m_clear_mappings:{
+	arg self;
 
-					if (( matched == true ),{
-						text.background_(Color.green);
-						bar.setcolor(Color.white);
-					},
-					{
-						text.background_(self.darkgreen);
-						bar.setcolor(self.orange);
-					});
+	self.mappings.m_clear_all_matches();
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// get the gui mode
+m_get_mode: {
+	arg self;
+	self.mode;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// update the gui mode
+m_set_mode: {
+	arg self, mode;
+	self.mode=mode;
+	self.m_show_mixer();
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// update the scene buttons ( active, in use, unused )
+m_update_gui_scene_items: {
+
+	arg self, inst;
+	var snap;
+
+	{
+		self.m_trace("update_gui_scene_items");
+		self.scene_items.do {
+
+			arg   x,i;
+
+			x.background_(self.darkgreen);
+			snap=inst.scenes[i];
+
+			if (( snap != nil ),{
+
+				self.scene_items[i].background_(self.green);
+
+				if (( inst.scene != nil), {
+
+					if (  ( i == inst.scene ), {
+						self.scene_items[i].background_(Color.cyan);
+					})
 				});
 			});
+		};
+		self.m_trace("update_gui_scene_items done");
+	}.defer;
+},
 
-			self.m_trace("update_gui_inst_param done");
-		}.defer;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// refresh the slider position etc of a gui fx parameter item
-	m_update_fx_gui: { 
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// update the sample position cursor
+m_update_gui_play_pos: {
 
-		arg self, param , val, matched ;
-		{
-			var item,text,bar;
-			self.m_trace("update_gui_fx_param v % p % m % ".format(val,param,matched));
+	arg self, inst_id,framepos;
+	{
+		var inst;
 
-			item=self.fxparams.at(param);
+		inst=self.multi.list[inst_id];
+		if (( inst != nil ),{
+			inst.soundFileView.setSelection(1, [ framepos.floor,(inst.soundFile.numFrames/1100) ]);
+		});
 
-			if (( item == nil ), { "item is nil".postln; });
+	}.defer;
+},
 
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// refresh the slider position etc of a gui inst parameter item
+m_update_inst_gui: {
+
+	arg self,  param , val, matched ;
+	{
+		var item,text,bar;
+		self.m_trace("update_gui_inst_param v % p % m % ".format(val,param,matched));
+
+		if (( param != nil ),{
+			item=self.params.at(param);
 			if (( item != nil ), {
 
 				# text, bar = item;
@@ -509,216 +747,389 @@
 				},
 				{
 					text.background_(self.darkgreen);
-					bar.setcolor(self.orange);
+					bar.setcolor(self.blue);
 				});
 			});
+		});
+		//self.m_trace("update_gui_inst_param done");
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// refresh the slider position etc of a gui fx parameter item
+m_update_fx_gui: {
 
-			self.m_trace("update_gui_fx_param done");
-		}.defer;
-	},
+	arg self,  param , val, matched ;
+	{
+		var item,text,bar;
+		self.m_trace("update_gui_fx_param v % p % m % ".format(val,param,matched));
 
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// update the waveform display selection
-	m_update_gui_grain_window: {
+		item=self.fxparams.at(param);
 
-		arg self,inst;
+		if (( item == nil ), { "item is nil".postln; });
 
-		var pos,size;
+		if (( item != nil ), {
 
-		{
-			self.m_trace("m_update_gui_grain_window");
-			pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
-			size=inst.soundFileView.numFrames * inst.scan_width;
+			# text, bar = item;
+			if (( val != nil), {
+				text.string_("%".format(val));
+				bar.updateit(val.linlin(0,127,0.0,1.0));
+			});
 
-			if ( size < 5000,{ size =5000; });
-			inst.soundFileView.setSelection(0,[ pos, size ]);
-			self.m_trace("m_update_gui_grain_window done");
-		}.defer;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// set state of inst buttons ( active, in use, unused, muted )
-	m_update_gui_inst_items: {
-
-		arg self;
-		{
-			self.m_trace("update_gui_inst_items");
-			self.inst_items.do {
-
-				arg item,id;
-				var inst;
-
-				item.background_(self.darkorange);
-
-				inst=self.multi.list.at(id);
-
-				if (( inst != nil ),{
-
-					item.background_(self.orange);
-					if (( inst[\mute] == 0.0 ), {
-						item.background_(Color.gray(0.25));
-					});
-
-					if (( self.multi.active == id),{
-						item.background_( Color.new255(255,200,0) );
-						if ((inst[\mute] == 0.0 ), {
-							item.background_(Color.gray(0.5));
-						});
-					});
-				});
-			};
-			self.m_trace("update_gui_inst_items done");
-		}.defer;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// show/hide mixer
-	m_show_mixer: {
-
-		arg self;
-		self.m_trace("show mixer %".format(self.mode));
-		{
-			switch (self.mode,
-				0, {
-					self.mixerpanel.visible_(false);
-					self.parampanel.visible_(true);
-					self.fxpanel.visible_(false);
-				},
-				1, {
-					self.mixerpanel.visible_(true);
-					self.parampanel.visible_(false);
-					self.fxpanel.visible_(false);
-				},
-				2, {
-					self.mixerpanel.visible_(false);
-					self.parampanel.visible_(false);
-					self.fxpanel.visible_(true);
-				}
-			);
-		}.defer;
-	},
-	//---------------------------------------------------------------------------------------------------------------------------------------------
-	// update mixer panel sliders
-	m_update_mixer: {
-
-		arg self;
-		{
-			self.m_trace("m_update_mixer");
-
-			self.mixer_levels.do {
-
-				arg item,id;
-				var inst,text,bar;
-
-				inst=self.multi.list.at(id);
-
-				if (( inst != nil ),{
-					# text,bar = item;		
-					text.string_("%".format(inst.vol));
-					bar.updateit(inst.vol.linlin(0,127,0.0,1.0));
-					bar.setcolor(self.darkorange);
-					if (( inst.vol_matched == true ),{
-						bar.setcolor(self.orange);
-					});
-				});
-			};
-			self.mixer_pans.do {
-
-				arg item,id;
-				var inst,text,bar;
-
-				inst=self.multi.list.at(id);
-
-				if (( inst != nil ),{
-					# text,bar = item;
-					text.string_("%".format(inst.pan));
-					bar.updateit(inst.pan.linlin(0,127,0.0,1.0));
-					bar.setcolor(self.darkorange);
-					if (( inst.pan_matched == true ),{
-						bar.setcolor(self.orange);
-					});
-				});
-			};
-			self.mixer_auxs.do {
-
-				arg item,id;
-				var inst,text,bar;
-
-				inst=self.multi.list.at(id);
-
-				if (( inst != nil ),{
-					# text,bar = item;
-					text.string_("%".format(inst.aux));
-					bar.updateit(inst.aux.linlin(0,127,0.0,1.0));
-					bar.setcolor(self.darkorange);
-					if (( inst.aux_matched == true ),{
-						bar.setcolor(self.orange);
-					});
-				});
-			};
-			self.m_trace("m_update_mixer done");
-		}.defer;
-	},
-	// prototype object for horizontal slider
-	m_hbar_proto: {
-		arg self;
-		(
-
-			view:0,
-			val:0.5,
-			color:self.orange,
-			ccname:"",
-			event:nil,
-			addit: {
-
-				arg self,parent,rect,ccname,color,event;
-				var bar;
-			
-				self.ccname=ccname;
-				self.event=event;
-				// (1) create a UserView
-				bar = UserView(parent,rect) ;
-				bar.background_(Color.black);
-				// (2) define a drawing function using Pen
-				bar.drawFunc = {
-					// Draw the fill
-
-					Pen.fillColor = self.color;
-					Pen.addRect(Rect(1,1, (bar.bounds.width*self.val)-2,bar.bounds.height-2));
-					Pen.fill;
-
-					// Draw the frame
-					Pen.strokeColor = self.darkorange;
-					Pen.width=2;
-					Pen.addRect(Rect(0,0, bar.bounds.width,bar.bounds.height));
-					Pen.stroke;
-				};
-				bar.refresh;
-				self.view=bar;
-				self.view.mouseMoveAction= {
-					arg v,x,y;
-					var ccval,ccname;
-					if (( (x >= 0) && (x <= self.view.bounds.width) && (y >= 0) && (y <= self.view.bounds.height) ), {
-						ccval=x.linlin(0,self.view.bounds.width,0,127).floor;
-						NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,ccval));
-					});
-				};
-				
-				
+			if (( matched == true ),{
+				text.background_(Color.green);
+				bar.setcolor(Color.white);
 			},
-			updateit: {
-				arg self,v;
-				{
-					self.val=v;
-					self.view.refresh;
-				}.defer;
+			{
+				text.background_(self.darkgreen);
+				bar.setcolor(self.blue);
+			});
+		});
+
+		self.m_trace("update_gui_fx_param done");
+	}.defer;
+},
+
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// refresh the slider position etc of a gui fx2 parameter item
+m_update_fx2_gui: {
+
+	arg self,  param , val, matched ;
+	{
+		var item,text,bar;
+		self.m_trace("update_gui_fx2_param v % p % m % ".format(val,param,matched));
+
+		item=self.fx2params.at(param);
+
+		if (( item == nil ), { "item is nil".postln; });
+
+		if (( item != nil ), {
+
+			# text, bar = item;
+			if (( val != nil), {
+				text.string_("%".format(val));
+				bar.updateit(val.linlin(0,127,0.0,1.0));
+			});
+
+			if (( matched == true ),{
+				text.background_(Color.green);
+				bar.setcolor(Color.white);
 			},
-			setcolor: {
-				arg self,v;
-				{
-					self.color=v;
-					self.view.refresh;
-				}.defer;
+			{
+				text.background_(self.darkgreen);
+				bar.setcolor(self.blue);
+			});
+		});
+
+		self.m_trace("update_gui_fx2_param done");
+	}.defer;
+},
+
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// update the waveform display selection
+m_update_gui_grain_window: {
+
+	arg self, inst;
+
+	var pos,size;
+
+	{
+		//self.m_trace("m_update_gui_grain_window");
+		pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
+		size=inst.soundFileView.numFrames * inst.scan_width;
+
+		if ( size < 5000,{ size =5000; });
+		inst.soundFileView.setSelection(0,[ pos, size ]);
+		//self.m_trace("m_update_gui_grain_window done");
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// set state of inst buttons ( active, in use, unused, muted )
+m_update_gui_inst_items: {
+
+	arg self;
+	{
+		self.m_trace("update_gui_inst_items");
+		self.inst_items.do {
+
+			arg item,id;
+			var inst;
+
+			item.background_(self.darkblue);
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+
+				item.background_(self.blue);
+				if (( inst[\mute] == 0.0 ), {
+					item.background_(Color.gray(0.25));
+				});
+
+				if (( self.multi.active == id),{
+					item.background_( self.lightblue );
+					if ((inst[\mute] == 0.0 ), {
+						item.background_(Color.gray(0.5));
+					});
+				});
+			});
+		};
+		self.m_trace("update_gui_inst_items done");
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// show/hide mixer
+m_show_mixer: {
+
+	arg self;
+	self.m_trace("show mixer %".format(self.mode));
+	{
+		switch (self.mode,
+			0, {
+				self.mixerpanel.visible_(false);
+				self.parampanel.visible_(true);
+				self.fxpanel.visible_(false);
+				self.fx2panel.visible_(false);
+			},
+			1, {
+				self.mixerpanel.visible_(true);
+				self.parampanel.visible_(false);
+				self.fxpanel.visible_(false);
+				self.fx2panel.visible_(false);
+			},
+			2, {
+				self.mixerpanel.visible_(false);
+				self.parampanel.visible_(false);
+				self.fxpanel.visible_(true);
+				self.fx2panel.visible_(false);
+			},
+			3, {
+				self.mixerpanel.visible_(false);
+				self.parampanel.visible_(false);
+				self.fxpanel.visible_(false);
+				self.fx2panel.visible_(true);
 			}
-		)
+		);
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// update mixer panel sliders
+m_update_mixer: {
+
+	arg self;
+	{
+		self.m_trace("m_update_mixer");
+
+		self.mixer_levels.do {
+
+			arg item,id;
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.vol));
+				bar.updateit(inst.vol.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				if (( inst.vol_matched == true ),{
+					bar.setcolor(self.lightblue);
+				});
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
+		self.mixer_pans.do {
+
+			arg item,id;
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.pan));
+				bar.updateit(inst.pan.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				if (( inst.pan_matched == true ),{
+					bar.setcolor(self.lightblue);
+				});
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
+		self.mixer_auxs.do {
+
+			arg item,id;
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.aux));
+				bar.updateit(inst.aux.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				if (( inst.aux_matched == true ),{
+					bar.setcolor(self.lightblue);
+				});
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
+		self.mixer_aux2s.do {
+
+			arg item,id;
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.aux2));
+				bar.updateit(inst.aux2.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				if (( inst.aux2_matched == true ),{
+					bar.setcolor(self.lightblue);
+				});
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
+		self.m_trace("m_update_mixer done");
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
+m_update_gui_sequencer: {
+
+	arg self;
+	var inst,val,but,step,mode,active,latch,steps,div;
+	inst=self.multi.m_active();
+	mode = inst.seq_mode;
+	active = inst.seq_active;
+	latch = inst.seq_latch;
+	steps = inst.seq_columns;
+	div = inst.m_get_seq_division();
+
+
+	self.seq_active.value_(if (active,{1;},{0;}));
+	self.seq_latch.value_(if (latch,{1;},{0;}));
+	self.seq_steps.value_(steps);
+
+	self.seq_tempo_division.value_(
+		self.seq_tempo_divisions.indexOfEqual(div)
+	);
+
+	case
+	{ mode == \step } { self.seq_mode.value_(0); }
+	{ mode == \random } { self.seq_mode.value_(1); };
+
+
+	self.seq_rows.do {
+		arg r;
+		var scene_set,bg;
+		scene_set = ( inst.scenes.at(r) != nil );
+
+		self.seq_columns.do {
+			arg c;
+			var val,color;
+			but=self.seq_buttons.at(r,c);
+			color=Color.gray(0.2);
+
+			if ( scene_set, {
+				val=inst.m_seq_get(r,c);
+				step=inst.seq_step - 1;
+				if ( c < inst.seq_columns,{
+					if (val.not,{
+						if ( ( c ==  step  ),{
+							color=self.blue;
+						},{
+							color=self.greyblue;
+						});
+					},{
+						if ( ( c ==  step  ),{
+							color=Color.white;
+						},{
+							color=self.lightblue;
+						});
+
+					});
+				});
+			});
+			but.background_(color);
+		};
 	}
+
+},
+m_update_levels: {
+	arg self, id,amp,peak;
+	self.level_meters.at(id).value = amp;
+	self.level_meters.at(id).peakLevel = peak;
+},
+// prototype object for horizontal slider
+m_hbar_proto: {
+	arg self;
+	(
+
+		view:0,
+		val:0.5,
+		color:self.blue,
+		ccname:"",
+		event:nil,
+		addit: {
+
+			arg self,parent,rect,ccname,color,event;
+			var bar;
+
+			self.ccname=ccname;
+			self.event=event;
+			// (1) create a UserView
+			bar = UserView(parent,rect) ;
+			bar.background_(Color.black);
+			// (2) define a drawing function using Pen
+			bar.drawFunc={
+				// Draw the fill
+
+				Pen.fillColor = self.color;
+				Pen.addRect(Rect(1,1, (bar.bounds.width*self.val)-2,bar.bounds.height-2));
+				Pen.fill;
+
+				// Draw the frame
+				Pen.strokeColor = self.blue;
+				Pen.width=2;
+				Pen.addRect(Rect(0,0, bar.bounds.width,bar.bounds.height));
+				Pen.stroke;
+			};
+			bar.refresh;
+			self.view=bar;
+			self.view.mouseMoveAction={
+				arg v,x,y;
+				var ccval,ccname;
+				if (( (x >= 0) && (x <= self.view.bounds.width) && (y >= 0) && (y <= self.view.bounds.height) ), {
+					ccval=x.linlin(0,self.view.bounds.width,0,127).floor;
+					NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,ccval));
+				});
+			};
+		},
+		updateit: {
+			arg  self,v;
+			{
+				self.val=v;
+				self.view.refresh;
+			}.defer;
+		},
+		setcolor: {
+			arg  self,v;
+			{
+				self.color=v;
+				self.view.refresh;
+			}.defer;
+		}
+	)
+}
 );
+
 

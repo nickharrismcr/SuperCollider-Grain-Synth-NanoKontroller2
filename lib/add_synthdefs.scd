@@ -35,19 +35,25 @@
 			vol_lfo_amt=0.0,
 			vol_lfo_freq=0.0,
 			disto_amt=0.0,
-			vol_lfo_shape=0.5
+			vol_lfo_shape=0.5,
+			lpf_lfo_amt=0.0,
+			lpf_lfo_freq=1.0,
+			lpf_lfo_shape=0.5,
+			mute_level=1.0,
+			mute_time=0.01
 			|
 
 			var mix, clk, durmod,slowclk, l_sig,r_sig,length,frames,spos, scan, linscan, lfoscan,pitch;
 			var lpfsig, hpfsig,tratemod,panleft,panright, pos_lforand, pos_lfosaw;
-			var ring, ringmix, amplfo,disto_l,disto_r;
+			var ring, ringmix, amplfo,lpflfo, lpff, lag_mute_level, disto_l,disto_r,outmix, sendonesig,sendtwosig;
 
-			tratemod=Lag.kr(trate)+LFNoise2.kr(trate).range(0,grate_jit*4);
+
+			tratemod=Lag.kr(trate)+LFNoise2.kr(trate).range(0,grate_jit*6);
 			clk = Impulse.kr(tratemod);
 			slowclk = Impulse.kr(5);
 
 			durmod=Lag.kr(dur,0.02)+TRand.kr(0,0.2*durjitter,clk);
-			pitch=Lag.kr(rate,0.2)*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
+			pitch=Lag.kr(rate,0.01)*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
 			length=BufDur.kr(leftbuf);
 			frames=BufFrames.kr(rightbuf);
 			linscan=VarSaw.kr(scanrate, 0, scanshape, scanwidth/2 ,0 );
@@ -59,6 +65,7 @@
 			panleft= -1 + (TRand.kr(0,2,clk)*panwidth);
 			panright= 1 - (TRand.kr(0,2,clk)*panwidth);
 			amplfo=VarSaw.kr(vol_lfo_freq,0,vol_lfo_shape,mul:vol_lfo_amt, add:1.0);
+			lpflfo=VarSaw.kr(lpf_lfo_freq,0,lpf_lfo_shape,mul:lpf_lfo_amt, add:1.1);
 			SendTrig.kr(slowclk,id,scan*frames);
 
 			l_sig=TGrains2.ar(2,
@@ -83,8 +90,8 @@
 				grain_att,
 				grain_rel
 			);
-			disto_l=Limiter.ar(l_sig*20.0*disto_amt, 0.1,0.001).distort; 
-			disto_r=Limiter.ar(r_sig*20.0*disto_amt, 0.1,0.001).distort; 
+			disto_l=Limiter.ar(l_sig*20.0*disto_amt, 0.1,0.001).distort;
+			disto_r=Limiter.ar(r_sig*20.0*disto_amt, 0.1,0.001).distort;
 			disto_l=Normalizer.ar(disto_l,0.5)*3;
 			disto_r=Normalizer.ar(disto_r,0.5)*3;
 			l_sig = SelectX.ar( disto_amt,[l_sig,disto_l]);
@@ -93,12 +100,18 @@
 			mix=Mix.ar([ l_sig, r_sig ])*amplfo;
 			ring=DiodeRingMod.ar(mix,SinOsc.ar(ringmod_freq));
 			ringmix=SelectX.ar(ringmod_lev,[ mix, ring ]);
-			lpfsig=LPF.ar(ringmix,Lag.kr(lpf));
+			lpff=Clip.kr(2*lpflfo*Lag.kr(lpf,0.1),1,20000);
+			lpfsig=LPF.ar(ringmix,Lag.kr(lpff,0.1));
 			hpfsig=HPF.ar(lpfsig,Lag.kr(hpf));
+			lag_mute_level=Lag.kr(mute_level,mute_time);
 
-			Out.ar(out,hpfsig*amp*master_amp);
-			Out.ar(sendone,hpfsig*sendonelev*master_amp);
-			Out.ar(sendtwo,hpfsig*sendtwolev*master_amp);
+			outmix=hpfsig*amp*master_amp*lag_mute_level;
+			sendonesig=hpfsig*sendonelev*master_amp*lag_mute_level;
+			sendtwosig=hpfsig*sendtwolev*master_amp*lag_mute_level;
+
+			Out.ar(out,outmix);
+			Out.ar(sendone,sendonesig);
+			Out.ar(sendtwo,sendtwosig);
 
 	}).add;
 
@@ -122,28 +135,39 @@
 			inp=In.ar(in,2);
 			verb=Greyhole.ar(inp,delayTime:delayTime, damp:damp, size:size, diff: diff, feedback: feedback, modDepth: modDepth, modFreq: modFreq);
 			Out.ar(out,verb*level);
-		}).add;
+	}).add;
 
 	SynthDef( \jpv,
 		{
 			arg in, out, level=1.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, modDepth= 0.1,
-				modFreq= 2.0, low=1.0,mid=1.0,high=1.0,lowcut=500.0,highcut=2000.0;
+			modFreq= 2.0, low=1.0,mid=1.0,high=1.0,lowcut=500.0,highcut=2000.0;
 			var inp,verb;
 
 			inp=In.ar(in,2);
 			verb=JPverb.ar(inp,t60:delayTime, damp:damp, size:size, earlyDiff: diff, modDepth: modDepth,
-					modFreq: modFreq, low: low, mid: mid, high: high, lowcut: lowcut, highcut: highcut);
+				modFreq: modFreq, low: low, mid: mid, high: high, lowcut: lowcut, highcut: highcut);
 			Out.ar(out,verb*level);
-		}).add;
+	}).add;
 
-	SynthDef(\out, {|in,out,aux,vol,pan=0.0,auxlev=0.0|
+	SynthDef(\out, {
+
+		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0|
 		var inp,nl,nr,bal;
+		var lev_imp,lev_delimp,lev_amp,lev_peak;
 		inp=In.ar(in,2)/2 ;
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
 		bal=Balance2.ar(nl,nr,pan);
+		lev_imp = Impulse.kr(10);
+		lev_delimp = Delay1.kr(lev_imp);
+		lev_amp=Amplitude.kr(nl,attackTime: 0.5, releaseTime: 0.5);
+		lev_peak=K2A.ar(Peak.ar(nl, lev_delimp).lag(0, 3));
+		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
+
 		Out.ar(out,bal);
 		Out.ar(aux,vol*inp*auxlev);
+		Out.ar(aux2,vol*inp*aux2lev);
+
 	}).add;
 
 
@@ -169,6 +193,30 @@
 	},[0,0,0,1,1,1]).add;
 
 	SynthDef(\disk, { |out, bufnum = 0, vol=0.5|
-	    Out.ar(out, DiskIn.ar(2, bufnum)*vol);
-	}).add
+		Out.ar(out, DiskIn.ar(2, bufnum)*vol);
+	}).add;
+
+	SynthDef(\dubecho,{
+		|in, out, aux, level=1.0, length = 1.0, fb = 0.8, sep = 0.00012,lpf=5000,hpf=400, auxlevel=0.0 |
+		var lag_length = Lag.kr(length);
+		var input = In.ar(in, 2);
+		var output = input + Fb({
+
+			arg feedback; // this will contain the delayed output from the Fb unit
+
+			var left,right;
+			var magic = LeakDC.ar(feedback*fb + input);
+			magic = HPF.ar(magic, hpf); // filter's on the feedback path
+			magic = LPF.ar(magic, lpf);
+			magic = magic.tanh; // and some more non-linearity in the form of distortion
+			#left, right = magic; // let's have named variables for the left and right channels
+			magic = [DelayC.ar(left, 1, LFNoise2.ar(12).range(0,sep)), DelayC.ar(right, 1, LFNoise2.ar(12).range(sep,0))];
+			// In addition to the main delay handled by the feedback quark, this adds separately modulated delays to the left and right channels, which with a small "sep" value creates a bit of spatialization
+
+		},4.0,lag_length,2);
+		Out.ar(out, output*level*1.5);
+		Out.ar(aux,output*level*1.5*auxlevel);
+	}).add;
+
+
 };

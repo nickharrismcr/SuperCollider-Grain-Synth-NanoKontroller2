@@ -21,17 +21,18 @@ var g_midi;
 var f_midi_handler,f_set_general_actions;
 
 var g_disk,g_diskbuf,g_playing;
-var g_mappings,g_fx_mappings;
-var f_make_mapping,f_make_fx_mapping;
+var g_mappings,g_fx_mappings,g_fx2_mappings;
 var f_toggle_record, f_reset, f_toggle_play_from_disk;
-var f_make_instrument,f_make_multi,f_make_gui;
+var f_make_instrument,f_make_multi, f_make_gui;
+var f_toggle_sequence_scenes, f_set_sequence_bpm;
 var g_instrument,g_recording,g_default_soundfile;
 var g_gui;
+
 
 //-------------------------------------------------------------------------------------------------------------------------
 // constants
 //-------------------------------------------------------------------------------------------------------------------------
-g_default_soundfile="C:/Users/nick/Music/samples/whitenoise.wav";
+g_default_soundfile="D:/samples/saw.wav";
 //-------------------------------------------------------------------------------------------------------------------------
 // return a function or event defined in an external file : crude import functionality!
 f_import= {
@@ -54,15 +55,17 @@ f_add_synthdefs=f_import.("lib/add_synthdefs.scd");
 // object to for MIDI input
 g_midi=f_import.("lib/midi_handler.scd");
 // define midi cc/synth param mappings
-f_make_mapping = f_import.("lib/mappings.scd");
+g_mappings = f_import.("lib/mappings.scd");
 // define midi cc/fx param mappings
-f_make_fx_mapping = f_import.("lib/jpverb_mappings.scd");
+g_fx_mappings = f_import.("lib/jpverb_mappings.scd");
+g_fx2_mappings = f_import.("lib/dubecho_mappings.scd");
+
 // instrument
 f_make_instrument=f_import.("lib/instrument.scd").value;
 // collection of instruments
 f_make_multi=f_import.("lib/multi.scd").value;
 // gui
-f_make_gui=f_import.("lib/gui.scd").value;
+f_make_gui=f_import.("lib/gui.scd");
 
 //-------------------------------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------------------------------
@@ -76,11 +79,11 @@ f_midi_handler= {
 //-------------------------------------------------------------------------------------------------------------------------
 // debug utils
 f_trace={
-	var txt;
+	arg txt;
 	(g_trace).if { txt.debug("Main"); };
 };
 f_debug={
-	var txt;
+	arg txt;
 	txt.debug("Debug");
 };
 
@@ -237,6 +240,25 @@ f_set_general_actions={
 			});
 
 		});
+		// fx 2 mode
+		if (( g_gui.m_get_mode() == 3 ), {
+			var param,mapping;
+			mapping=g_fx2_mappings.m_get(name);
+			if (( mapping != nil ), {
+				param=mapping[\name];
+				if (( val == mapping[\lastval]),{
+					mapping[\matched]=true;
+				});
+				if (( mapping[\matched] == true ), {
+					mapping[\lastval]=val;
+					if (( mapping[\name] != nil ), {
+						mapping.func(val,~multi.fx2);
+					});
+				});
+				NotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
+			});
+
+		});
 	});
 	NotificationCenter.register(\gui,\toggle_play,this,{
 		arg path;
@@ -259,6 +281,16 @@ f_set_general_actions={
 		});
 		~multi.m_set_instrument(instno);
 	});
+	NotificationCenter.register( \gui,\scene_sel,this,{
+		arg sceneno;
+		f_trace.("gui scene sel %".format(sceneno+1));
+		~multi.m_active().m_load_scene(sceneno);
+	});
+	NotificationCenter.register( \gui,\scene_store,this,{
+		arg sceneno;
+		f_trace.("gui scene store %".format(sceneno+1));
+		~multi.m_active().m_save_scene(sceneno);
+	});
 	NotificationCenter.register( \gui,\gui_sel,this,{
 		arg mode;
 		g_gui.m_set_mode(mode);
@@ -279,6 +311,7 @@ f_set_general_actions={
 			inst.m_setpan(val,true);
 		});
 	});
+
 	NotificationCenter.register( \gui,\aux_change,this,{
 		arg num,val;
 		var inst;
@@ -287,16 +320,34 @@ f_set_general_actions={
 			inst.m_setaux(val,true);
 		});
 	});
+	NotificationCenter.register( \gui,\aux2_change,this,{
+		arg num,val;
+		var inst;
+		inst=~multi.m_get(num.asInteger);
+		if ((inst!=nil),{
+			inst.m_setaux2(val,true);
+		});
+	});
+
+	NotificationCenter.register( \gui,\bpm_change,this,{
+		arg bpm;
+		f_set_sequence_bpm.(bpm);
+	});
+
+	NotificationCenter.register(\main,\sequence_scenes,this,{
+		f_toggle_sequence_scenes.();
+	});
+
 	NotificationCenter.register(\gui,\fx_change,this,{
 		arg name,val;
 		var param,mapping;
 		if (( g_gui.m_get_mode() == 2 ), {
-			name.postln;
+
 			mapping=g_fx_mappings.m_getbyname(name);
-			mapping.postln;
+
 			if (( mapping != nil ), {
 				param=mapping[\name];
-				param.postln;
+
 				if (( mapping[\name] != nil ), {
 					if (( mapping[\name] == "disk play vol"),{
 						mapping.func(val,g_disk);
@@ -305,6 +356,24 @@ f_set_general_actions={
 					});
 				});
 				NotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
+			});
+
+		});
+	});
+	NotificationCenter.register(\gui,\fx2_change,this,{
+		arg name,val;
+		var param,mapping;
+		if (( g_gui.m_get_mode() == 3 ), {
+
+			mapping=g_fx2_mappings.m_getbyname(name);
+
+			if (( mapping != nil ), {
+				param=mapping[\name];
+
+				if (( mapping[\name] != nil ), {
+					mapping.func(val,~multi.fx2);
+				});
+				NotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
@@ -350,16 +419,27 @@ f_toggle_play_from_disk = {
 f_toggle_record = {
 
 	if (( g_recording.not ), {
-			g_recording = true;
-			s.record;
-		},{
-			g_recording = false;
-			s.stopRecording;
-		}
+		g_recording = true;
+		s.record;
+	},{
+		g_recording = false;
+		s.stopRecording;
+	}
 	);
 
 };
 
+//---------------------------------------------------------------------------------------------------------------------------------------------
+f_toggle_sequence_scenes = {
+
+	~multi.m_active().m_toggle_sequence_scenes();
+	~multi.m_active().seq_step=1;
+};
+//---------------------------------------------------------------------------------------------------------------------------------------------
+f_set_sequence_bpm = {
+	arg bpm;
+	t.tempo_(32.0*(bpm/60.0));
+};
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // go back to initial state
 f_reset={
@@ -370,6 +450,7 @@ f_reset={
 	~multi.m_new_instrument(g_default_soundfile);
 	g_mappings.m_clear_all_matches();
 	NotificationCenter.notify(\multi,\changed_inst,~multi.active);
+	8.do { |id| g_gui.m_update_levels(id,0,0); };
 };
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -382,24 +463,24 @@ f_reset={
 //-----------------------------------------------------------------------------------------------------------------------
 // MAIN
 //-----------------------------------------------------------------------------------------------------------------------
+
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 NotificationCenter.clear;
+Proto.strict = true;
 
 MIDIClient.init;
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
 
 g_recording = false;
-g_trace = false;
+g_trace = true;
 
 f={
+	f_trace.("Init...");
 	f_set_general_actions.();
-	g_gui=f_make_gui.();
 	~multi=f_make_multi.();
-	g_mappings=f_make_mapping.();
-	g_fx_mappings=f_make_fx_mapping.();
 	g_instrument=f_make_instrument.();
-
+	g_gui=f_make_gui.();
 	g_gui.trace=g_trace;
 	~multi.trace=g_trace;
 	g_instrument.trace=g_trace;
@@ -408,13 +489,17 @@ f={
 	f_add_synthdefs.();
 	g_mappings.m_init();
 	g_fx_mappings.m_init();
+	g_fx2_mappings.m_init();
 	g_instrument.m_init(g_gui,g_mappings,~multi);
 	~multi.m_init(g_gui,g_mappings,g_instrument,f_trace);
-	g_gui.m_init(~multi,g_mappings,g_fx_mappings);
+	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings);
 	f_trace.("Init complete");
+
 	nil;
 };
 AppClock.sched(1,f);
+
+t=TempoClock.new(16.0);
 
 {
 	f_trace.("Starting...");
@@ -423,7 +508,19 @@ AppClock.sched(1,f);
 	~multi.m_start_synths();
 	g_playing=false;
 	~multi.m_new_instrument(g_default_soundfile);
+	NotificationCenter.notify( \inst, \mixchange,nil);
+	t.sched(0,{
+		~multi.m_tick_seqs();
+		1.0;
+	});
 }.fork;
+
+
+
+AppClock.sched(3,{
+	g_gui.m_update_gui_sequencer();
+	0.05;
+});
 
 // handler to update GUI play cursor from position sent from grain Synth
 o=OSCFunc( {
@@ -435,19 +532,19 @@ o=OSCFunc( {
 
 },'/tr',s.addr);
 
-// {
-// 	{
-// 		var instno,inst,val;
-// 		10.wait;
-// 		loop {
-// 			0.1.wait;
-// 			~multi.list.do {
-// 				arg inst;
-// 				val=127.rand;
-// 				inst.m_setvol(val,true);
-// 				"set % %".format(instno,val).postln;
-// 			};
-// 		};
-// 	}.fork;
-// 	nil;
-// }.defer;
+OSCFunc({
+	arg msg;
+	{
+		var id=msg[3].asInteger;
+		if( id != 99 , {
+			var amp=msg[4].ampdb.linlin(-40, 0, 0, 1);
+			var peak=msg[5].ampdb.linlin(-40, 0, 0, 1);
+			g_gui.m_update_levels(id,amp,peak);
+		});
+
+	}.defer;
+
+},"/level", s.addr);
+
+
+

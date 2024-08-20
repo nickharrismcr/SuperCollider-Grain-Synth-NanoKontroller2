@@ -1,406 +1,652 @@
+
+
 //------------------------------------------------------------------------------------------------------------------------
 // object to hold an instrument
 (
 
-	mappings:nil,
-	multi:nil,
-	id:nil,
-	active:false,
-	params:nil,
-	out:nil,
-	grain:nil,
-	del:nil,
-	rev:nil,
-	soundfilename:nil,
-	soundFileView:nil,
-	scene:0,
-	bank:0,
-	parameters:nil,
-	scenes:nil,
-	buf1:nil,
-	buf2:nil,
-	delbuf1:nil,
-	delbuf2:nil,
-	envbuf:nil,
-	outbus:nil,
-	reverbbus:nil,
-	delaybus:nil,
-	sample_rate:nil,
-	fine_rate:nil,
-	mute:1.0,
-	vol:127,
-	vol_matched:false,
-	pan:64,
-	pan_matched:false,
-	aux:0,
-	aux_matched:false,
-	mygui:nil,
-	trace:true,
-	m_trace:{
-		arg self,s;
-		(self.trace).if { s.debug("Instrument");};
-	},
-	m_init: {
+mappings:nil,
+multi:nil,
+id:nil,
+active:false,
+params:nil,
+out:nil,
+grain:nil,
+del:nil,
+rev:nil,
+soundfilename:nil,
+soundFileView:nil,
+scene:0,
+bank:0,
+scenes:nil,
+buf1:nil,
+buf2:nil,
+delbuf1:nil,
+delbuf2:nil,
+envbuf:nil,
+outbus:nil,
+reverbbus:nil,
+delaybus:nil,
+sample_rate:nil,
+fine_rate:nil,
+mute:1.0,
+vol:127,
+vol_matched:false,
+pan:64,
+pan_matched:false,
+aux:0,
+aux_matched:false,
+aux2:0,
+aux2_matched:false,
+mygui:nil,
+trace:true,
+sequencer:nil,
+seq_active:false,
+seq_rows:16,
+seq_columns:16,
+seq_step:0,
+seq_mode:\step,
+seq_latch:true,
+seq_ticks_per_beat:16,
+seq_tick_counter:0,
+seq_mute_lev:1.0,
+seq_mute_target_lev:1.0,
+seq_mute_ramp_up:50,
+seq_mute_ramp_down:50,
+m_trace:{
+	arg self,s;
+	(self.trace).if { s.debug("Instrument %".format(self.id));};
+},
+m_init: {
 
-		arg self,gui,mappings,multi;
+	arg self,gui,mappings,multi;
 
-		self.m_trace("init");
-		self.mappings=mappings;
-		self.mygui=gui;
-		self.multi=multi;
-		self.active=true;
-		self.id = self.multi.inst_count - 1;
-		self.params = Dictionary.new(80);
-		self.sample_pos=0.5;
-		self.scan_width=0.5;
-		self.scan_dir=1;
-		self.sample_rate=1;
-		self.fine_rate=0;
-		self.scan_rate_range=0.1;
-		self.grain_dur=0.1;
-		self.sample_pos_fine=0;
-		self.bank=0;
-		self.scene=0;
-		self.scenes=Array.fill(8*8,nil);
+	self.m_trace("init");
+	self.mappings=mappings.deepCopy;
+	self.mygui=gui;
+	self.multi=multi;
+	self.active=true;
+	self.id = self.multi.inst_count - 1;
+	self.params = Dictionary.new(80);
+	self.sample_pos=0.5;
+	self.scan_width=0.5;
+	self.scan_dir=1;
+	self.sample_rate=1;
+	self.fine_rate=0;
+	self.scan_rate_range=0.1;
+	self.grain_dur=0.1;
+	self.sample_pos_fine=0;
+	self.bank=0;
+	self.scene=0;
+	self.scenes=Array.fill(16,nil);
 
-		self.outbus=Bus.audio(s,2);
-		self.delaybus=Bus.audio(s,2);
-		self.reverbbus=Bus.audio(s,2);
-		self.delbuf1=Buffer.alloc(s,44100*8,1);
-		self.delbuf2=Buffer.alloc(s,44100*8,1);
-		self.m_trace("init done");
-	},
+	self.outbus=Bus.audio(s,2);
+	self.delaybus=Bus.audio(s,2);
+	self.reverbbus=Bus.audio(s,2);
+	self.delbuf1=Buffer.alloc(s,44100*8,1);
+	self.delbuf2=Buffer.alloc(s,44100*8,1);
+	self.m_init_seq();
+	self.m_trace("init done");
 
-	// on init, is registered to be called on \midi_in event
-	m_setcontrol: {
 
-		arg self,name,val;
-		var mapping,lastvalue,matched,param,group;
+},
 
-		self.m_trace("setcontrol % % ".format(name,val));
+// on init, is registered to be called on \midi_in event
+m_setcontrol: {
 
-		if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
-			mapping=self.mappings.m_get(name);
-			if (( mapping != nil ), {
-				self.m_trace(" inst id % : % = % => %  matched % ".format(self.id,name,val, mapping[\name], mapping[\matched] ));
-				param=mapping[\name];
-				self.m_unmatch_group(mapping);
-				if (( val == mapping[\lastval]),{
-					mapping[\matched]=true;
-				});
-				if (( mapping[\matched] == true ), {
-					mapping[\lastval]=val;
-					if (( mapping[\name] != nil ), {
-						mapping.func(val,self);
-					});
-				});
-				NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+	arg self,name,val;
+	var mapping,lastvalue,matched,param,group;
+
+	self.m_trace("setcontrol % % ".format(name,val));
+	if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
+		mapping=self.mappings.m_get(name);
+
+		if (( mapping != nil ), {
+			self.m_trace(" inst id % : % = % => %  matched % ".format(self.id,name,val, mapping[\name], mapping[\matched] ));
+			param=mapping[\name];
+			self.m_unmatch_group(mapping);
+			if (( val == mapping[\lastval]),{
+				mapping[\matched]=true;
 			});
-		});
-	},
-	m_setcontrol_gui: {
-
-		arg self,name,val;
-		var mapping,param,group;
-
-		self.m_trace("setcontrol % % ".format(name,val));
-
-		if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
-			mapping=self.mappings.m_get(name);
-			if (( mapping != nil ), {
-				param=mapping[\name];
+			if (( mapping[\matched] == true ), {
 				mapping[\lastval]=val;
 				if (( mapping[\name] != nil ), {
 					mapping.func(val,self);
 				});
-				NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+			});
+			NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+		});
+	});
+},
+m_setcontrol_gui: {
+
+	arg self,name,val;
+	var mapping,param,group;
+
+	self.m_trace("gui setcontrol % % ".format(name,val));
+
+
+	if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
+		mapping=self.mappings.m_get(name);
+
+		if (( mapping != nil ), {
+			self.m_trace(" inst id % : % = % => %    ".format(self.id,name,val, mapping[\name]  ));
+			param=mapping[\name];
+			mapping[\lastval]=val;
+			if (( mapping[\name] != nil ), {
+				mapping.func(val,self);
+			});
+			NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+		});
+	});
+},
+//------------------------------------------------------------------------------------------------------------------------
+// start synths for an instrument
+
+m_start_synths: {
+
+	arg self;
+
+	self.m_trace("m_start_synths");
+	self.out=Synth(\out,
+		[
+			\in:self.outbus,
+			\out: self.multi.mixbus ,
+			\aux: self.multi.fxbus,
+			\auxlev: 0.0,
+			\aux2: self.multi.fx2bus,
+			\aux2lev: 0.0,
+			\id:self.id
+		]
+	);
+	self.rev=Synth(\rev, [ \in:self.reverbbus, \out: self.outbus ]);
+	self.del=Synth(\delay , [ \in:self.delaybus, \out: self.outbus, \buf1: self.delbuf1, \buf2: self.delbuf2 ]);
+	self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
+	self.m_trace("out node % ".format(self.out.nodeID));
+	self.m_trace("grain node % ".format(self.grain.nodeID));
+	self.m_trace("rev node % ".format(self.rev.nodeID));
+	self.m_trace("del node % ".format(self.del.nodeID));
+	self.m_trace("m_start_synths done");
+
+},
+
+// set default values on all controllers
+m_set_controller_defaults: {
+
+	arg self;
+	self.mappings.m_get_all().keysValuesDo
+	{
+		|k,v|
+		var param;
+		v[\lastval]=v[\init];
+		v[\matched]=false;
+
+		if (( v[\name] != nil ), {
+			param=v[\name];
+			v.func(v[\init],self);
+			self.m_trace("Initialised % = % ".format(v[\name],v[\init]));
+			NotificationCenter.notify(\inst,\cc_change,Array.with(param,v[\init],false));
+		});
+	};
+},
+
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument volume
+m_setvol: {
+
+	arg self,val,forced;
+
+	self.m_trace("setvol % % ".format(self.id, val));
+	if (( (self.vol_matched == false) && (forced.not)),{
+		if (( self.vol == val ),{
+			self.vol_matched = true;
+		});
+	},{
+		self.vol = val;
+		self.out.set(\vol,self.vol.linlin(0,127,0.0,1.0 ));
+	});
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument pan
+m_setpan: {
+
+	arg self,val,forced;
+
+	self.m_trace("setpan % % ".format(self.id, val));
+	if (( (self.pan_matched == false ) && (forced.not)),{
+		if (( self.pan == val ),{
+			self.pan_matched = true;
+		});
+	},{
+		self.m_trace("pan %".format(val));
+		self.pan = val;
+		self.out.set(\pan,self.pan.linlin(0,127,-1.0,1.0 ));
+	});
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument aux send
+m_setaux: {
+
+	arg self,val,forced;
+
+	self.m_trace("setaux % % ".format(self.id, val));
+	if (( (self.aux_matched == false ) && (forced.not)) ,{
+		if (( self.aux == val ),{
+			self.aux_matched = true;
+		});
+	},{
+		self.aux = val;
+		self.out.set(\auxlev,self.aux.linlin(0,127,0.0,1.0 ));
+	});
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument aux2 send
+m_setaux2: {
+
+	arg self,val,forced;
+
+	self.m_trace("setaux2 % % ".format(self.id, val));
+	if (( (self.aux2_matched == false ) && (forced.not)) ,{
+		if (( self.aux2 == val ),{
+			self.aux2_matched = true;
+		});
+	},{
+		self.aux2 = val;
+		self.out.set(\aux2lev,self.aux2.linlin(0,127,0.0,1.0 ));
+	});
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// toggle instrument mute
+m_toggle_mute: {
+	arg self;
+	if (( self.mute == 0 ) ,{
+		self.mute=1.0;
+	},{
+		self.mute=0.0;
+	});
+	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
+	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
+	NotificationCenter.notify(\multi,\changed_inst,self.id);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument mute ( used by solo )
+m_set_mute: {
+	arg self,setting;
+	self.m_trace("set mute % % ".format(self.id, setting));
+	if (( setting ) ,{
+		self.mute=0.0;
+	},{
+		self.mute=1.0;
+	});
+	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
+	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
+	NotificationCenter.notify(\multi,\changed_inst,self.id);
+},
+//------------------------------------------------------------------------------------------------------------------------
+//------------------------------------------------------------------------------------------------------------------------
+// mixer inst vol match status
+m_unset_vol_match: {
+
+	arg self;
+	self.vol_matched = false;
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// mixer inst pan match status
+m_unset_pan_match: {
+
+	arg self;
+	self.pan_matched = false;
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// mixer inst aux match status
+m_unset_aux_match: {
+
+	arg self;
+	self.aux_matched = false;
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// mixer inst aux2 match status
+m_unset_aux2_match: {
+
+	arg self;
+	self.aux2_matched = false;
+	NotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// store all mapping parameters
+m_store_parameters:  {
+
+	arg self;
+	self.m_trace("Store parameters ");
+	self.mappings.m_get_all().keysValuesDo {
+
+		arg k,v;
+		self.m_trace("Store parameters % = % ".format(v[\name],v[\lastval]));
+		self.params.put(k,v[\lastval]);
+	};
+	self.m_trace("Store parameters done");
+},
+//------------------------------------------------------------------------------------------------------------------------
+// reset matched status of all params sharing this controller
+m_unmatch_group: {
+
+	arg self,mapping;
+	var group;
+
+	self.m_trace("m_unmatch_group");
+	group=mapping[\group];
+	self.mappings.m_get_group(group).do {
+		arg v;
+		if ((v[\name] != nil ),{
+			if ((v[\order] != mapping[\order] ),{
+				v[\matched]=false;
+				NotificationCenter.notify(\inst,\cc_change,Array.with(v[\name],nil,false));
 			});
 		});
+	};
+
+	self.m_trace("m_unmatch_group done");
+},
+//--------------------------------------------------------------------------------------------------------------------------
+// load a sound file
+m_load_sound_file:{
+
+	arg self,filename;
+
+	self.m_trace("load_sound_file %".format(filename));
+	self.soundfilename=filename;
+	self.soundFile=SoundFile.openRead(self.soundfilename);
+	if ((self.soundFile == nil), {
+		Error("Could not find % ".format(f)).throw;
+	});
+	self.buf1=Buffer.readChannel(s,self.soundFile.path,0,-1,[0]);
+	if (( self.soundFile.numChannels == 2 ), {
+		self.buf2=Buffer.readChannel(s,self.soundFile.path,0,-1,[1]);
 	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// start synths for an instrument
+	{
+		self.buf2=Buffer.readChannel(s,self.soundFile.path,0,-1,[0]);
+	});
 
-	m_start_synths: {
+	// Sound File View
+	if ( ( self.soundFileView != nil ), {
+		self.soundFileView.destroy;
+	});
 
-		arg self;
+	// TODO gui object should hold and manage sound file views
+	self.m_trace("load_sound_file set view");
+	self.m_trace("load_sound_file set view");
+	self.soundFileView = SoundFileView.new(self.mygui.win, Rect(30, 160, 1300, 200))
+	.soundfile_(self.soundFile)
+	.read(0, self.soundFile.numFrames)
+	.gridColor_(Color.gray(0.3))
+	.gridOn_(false)
+	.setSelectionColor(0, self.mygui.darkblue)
+	.setSelectionColor(1, self.mygui.greyblue);
+	self.soundFileView.peakColor=self.mygui.blue;
+	self.soundFileView.rmsColor=self.mygui.lightblue;
+	self.m_trace("load_sound_file done");
+},
+//------------------------------------------------------------------------------------------------------------------------
+// replace a sound file
+m_replace_soundfile: {
 
-		self.m_trace("m_start_synths");
-		self.out=Synth(\out, [ \in:self.outbus, \out: self.multi.mixbus , \aux: self.multi.fxbus, \auxlev: 0.0 ]);
-		self.rev=Synth(\rev, [ \in:self.reverbbus, \out: self.outbus ]);
-		self.del=Synth(\delay , [ \in:self.delaybus, \out: self.outbus, \buf1: self.delbuf1, \buf2: self.delbuf2 ]);
-		self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
-		self.m_trace("m_start_synths done");
+	arg self,path;
 
-	},
+	self.m_trace("replace_soundfile");
+	self.m_load_sound_file(path);
+	self.grain.free;
 
-	// set default values on all controllers
-	m_set_controller_defaults: {
+	self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
+	self.m_set_controller_defaults();
+	self.m_trace("replace_soundfile done");
+},
+//------------------------------------------------------------------------------------------------------------------------
+// load instrument scene into current params
+m_load_scene: {
 
-		arg self;
-		self.mappings.m_get_all().keysValuesDo
-		{
-			|k,v|
-			var param;
-			v[\lastval]=v[\init];
-			v[\matched]=false;
+	arg self,scene;
+	var slot,mapping,params;
 
-			if (( v[\name] != nil ), {
-				param=v[\name];
-				v.func(v[\init],self);
-				self.m_trace("Initialised % = % ".format(v[\name],v[\init]));
-				NotificationCenter.notify(\inst,\cc_change,Array.with(param,v[\init],false));
-			});
-		};
-	},
-
-	//------------------------------------------------------------------------------------------------------------------------
-	// set instrument volume 
-	m_setvol: {
-	
-		arg self,val,forced;
-
-		self.m_trace("setvol % % ".format(self.id, val));
-		if (( (self.vol_matched == false) && (forced.not)),{
-			if (( self.vol == val ),{
-				self.vol_matched = true;
-			});
-		},{
-			self.vol = val;
-			self.out.set(\vol,self.vol.linlin(0,127,0.0,1.0 ));
-		});
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// set instrument pan 
-	m_setpan: {
-	
-		arg self,val,forced;
-		
-		self.m_trace("setpan % % ".format(self.id, val));
-		if (( (self.pan_matched == false ) && (forced.not)),{
-			if (( self.pan == val ),{
-				self.pan_matched = true;
-			});
-		},{
-			self.m_trace("pan %".format(val));
-			self.pan = val;
-			self.out.set(\pan,self.pan.linlin(0,127,-1.0,1.0 ));
-		});
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// set instrument aux send
-	m_setaux: {
-	
-		arg self,val,forced;
-
-		self.m_trace("setaux % % ".format(self.id, val));
-		if (( (self.aux_matched == false ) && (forced.not)) ,{
-			if (( self.aux == val ),{
-				self.aux_matched = true;
-			});
-		},{
-			self.aux = val;
-			self.out.set(\auxlev,self.aux.linlin(0,127,0.0,1.0 ));
-		});
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// toggle instrument mute
-	m_toggle_mute: {
-		arg self;
-		if (( self.mute == 0 ) ,{
-			self.mute=1.0;
-		},{
-			self.mute=0.0;
-		});
-		self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
-		self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-		NotificationCenter.notify(\multi,\changed_inst,self.id);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// set instrument mute ( used by solo ) 
-	m_set_mute: {
-		arg self,setting;
-		self.m_trace("set mute % % ".format(self.id, setting));
-		if (( setting ) ,{
-			self.mute=0.0;
-		},{
-			self.mute=1.0;
-		});
-		self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
-		self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-		NotificationCenter.notify(\multi,\changed_inst,self.id);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	//------------------------------------------------------------------------------------------------------------------------
-	// mixer inst vol match status
-	m_unset_vol_match: {
-
-		arg self;
-		self.vol_matched = false;
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// mixer inst pan match status
-	m_unset_pan_match: {
-
-		arg self;
-		self.pan_matched = false;
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// mixer inst aux match status
-	m_unset_aux_match: {
-
-		arg self;
-		self.aux_matched = false;
-		NotificationCenter.notify(\inst,\mixchange);
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// store all mapping parameters 
-	m_store_parameters:  {
-
-		arg self;
-		self.m_trace("Store parameters ");
-		self.mappings.m_get_all().keysValuesDo {
-
-			arg k,v;
-			self.m_trace("Store parameters % = % ".format(v[\name],v[\lastval]));
-			self.params.put(k,v[\lastval]);
-		};
-		self.m_trace("Store parameters done");
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// reset matched status of all params sharing this controller
-	m_unmatch_group: {
-
-		arg self,mapping;
-		var group;
-
-		self.m_trace("m_unmatch_group");
-		group=mapping[\group];
-		self.mappings.m_get_group(group).do {
-			arg v;
-			if ((v[\name] != nil ),{
-				if ((v[\order] != mapping[\order] ),{
-					v[\matched]=false;
-					NotificationCenter.notify(\inst,\cc_change,Array.with(v[\name],nil,false));
-				});
-			});
-		};
-
-		self.m_trace("m_unmatch_group done");
-	},
-	//--------------------------------------------------------------------------------------------------------------------------
-	// load a sound file
-	m_load_sound_file:{
-
-		arg self,filename;
-
-		self.m_trace("load_sound_file %".format(filename));
-		self.soundfilename=filename;
-		self.soundFile=SoundFile.openRead(self.soundfilename);
-		if ((self.soundFile == nil), {
-			Error("Could not find % ".format(f)).throw;
-		});
-		self.buf1=Buffer.readChannel(s,self.soundFile.path,0,-1,[0]);
-		if (( self.soundFile.numChannels == 2 ), {
-			self.buf2=Buffer.readChannel(s,self.soundFile.path,0,-1,[1]);
-		},
-		{
-			self.buf2=Buffer.readChannel(s,self.soundFile.path,0,-1,[0]);
-		});
-
-		// Sound File View
-		if ( ( self.soundFileView != nil ), {
-			self.soundFileView.destroy;
-		});
-
-		// TODO gui object should hold and manage sound file views
-		self.m_trace("load_sound_file set view");
-		self.m_trace("load_sound_file set view");
-		self.soundFileView = SoundFileView.new(self.mygui.win, Rect(30, 50, 1300, 300))
-		.soundfile_(self.soundFile)
-		.read(0, self.soundFile.numFrames)
-		.gridColor_(Color.gray(0.3))
-		.gridOn_(false)
-		.setSelectionColor(0, self.mygui.darkorange)
-		.setSelectionColor(1, Color.yellow);
-		self.soundFileView.peakColor=Color.new255(200,100,0);
-		self.soundFileView.rmsColor=Color.new255(200,150,0);
-		self.m_trace("load_sound_file done");
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// replace a sound file
-	m_replace_soundfile: {
-
-		arg self,path;
-
-		self.m_trace("replace_soundfile");
-		self.m_load_sound_file(path);
-		self.grain.free;
-
-		self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
-		self.m_set_controller_defaults();
-		self.m_trace("replace_soundfile done");
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// load instrument scene into current params
-	m_load_scene: {
-
-		arg self,scene;
-		var slot,mapping,params;
-
-		self.m_trace("f_load_scene slot %".format(scene));
-		self.scene=scene;
-		slot=self.scene + ( self.bank * 8);
-		params=self.scenes.at(slot);
-		if ((params != nil ), {
-			self.params=params.deepCopy;
-			self.m_set_synth();
-		});
+	self.m_trace("f_load_scene slot %".format(scene));
+	self.scene=scene;
+	slot=self.scene + ( self.bank * 8);
+	params=self.scenes.at(slot);
+	if ((params != nil ), {
+		self.params=params.deepCopy;
+		self.m_set_synth();
+	});
 
 
-		self.m_trace("f_load_scene done");
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// set synths for current params
-	m_set_synth: {
+	self.m_trace("f_load_scene done");
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set synths for current params
+m_set_synth: {
 
-		arg self;
-		var mapping;
+	arg self;
+	var mapping;
 
-		self.m_trace("m_set_synth");
-		self.params.keysValuesDo {
-			arg cont,val;
+	self.m_trace("m_set_synth");
+	self.params.keysValuesDo {
+		arg cont,val;
 
-			mapping=self.mappings.m_get(cont);
-
+		mapping=self.mappings.m_get(cont);
+		if ((mapping[\name] != "master vol"),{
 			mapping[\lastval]=val;
 			mapping.func(val,self);
 			mapping[\matched]=false;
-			NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+			if ( (self.id == ~multi.active),{
+				NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+			});
+		});
+	};
+	NotificationCenter.notify(\multi,\load_scene,self);
+
+	self.m_trace("m_set_synth done");
+},
+//------------------------------------------------------------------------------------------------------------------------
+// store current params as instrument scene
+m_save_scene: {
+
+	arg self,scene;
+	var slot;
+
+	self.m_trace("m_save_scene ");
+	self.multi.m_store_active_parameters();
+	self.scene=scene;
+	slot=self.scene;
+	self.scenes.put(slot,self.params.deepCopy);
+	NotificationCenter.notify(\multi,\save_scene,self);
+	self.m_trace("m_save_scene done");
+},
+//--------------------------------------------------------
+m_init_seq:{
+	arg self;
+	self.sequencer=Array2D.new(self.seq_rows,self.seq_columns);
+	self.seq_rows.do {
+		arg r;
+		self.seq_columns.do {
+			arg c;
+			self.m_seq_set(r,c,false);
 		};
-		NotificationCenter.notify(\multi,\load_scene,self);
+	};
 
-		self.m_trace("m_set_synth done");
-	},
-	//------------------------------------------------------------------------------------------------------------------------
-	// store current params as instrument scene
-	m_save_scene: {
+},
+//--------------------------------------------------------
+m_toggle_seq: {
+	arg self,row,col,val;
+	val=self.m_seq_get(row,col);
+	self.seq_rows.do {
+		arg r;
+		self.m_seq_set(r,col,false);
+		if ( (r == row)  , {
+			self.m_seq_set(r,col,val.not);
+		});
+	};
+},
+//--------------------------------------------------------
+m_seq_set: {
+	arg self,row,col,val;
+	self.sequencer.put(row,col,val);
+},
+//--------------------------------------------------------
+m_seq_get: {
+	arg self,row,col;
+	self.sequencer.at(row,col);
+},
+//--------------------------------------------------------
+m_seq_tick: {
+	arg self;
+	var val;
 
-		arg self,scene;
-		var slot;
+	if ( self.seq_active, {
+		self.seq_tick_counter = self.seq_tick_counter + 1;
+		self.m_seq_update_mute();
+		if ( self.seq_tick_counter == self.seq_ticks_per_beat,{
+			self.seq_tick_counter = 0;
+			case
+			{ self.seq_mode == \step } {
+				self.seq_step = self.seq_step + 1;
+				if (self.seq_step > self.seq_columns, { self.seq_step = 1; });
+			}
+			{ self.seq_mode == \random } {
+				self.seq_step = rrand(1,self.seq_columns);
+			};
+			val=self.m_seq_val();
+			if ( ( val != 0 ), {
+				self.m_seq_mute(false);
+				self.m_load_scene(val - 1);
+			},{
+				if ( self.seq_latch.not, {
+					self.m_seq_mute(true);
+				});
+			});
+		});
+	});
+},
+//--------------------------------------------------------
+m_seq_val: {
+	arg self;
+	var rv=0;
+	self.seq_rows.do{
+		arg r;
+		if ( self.m_seq_get(r,self.seq_step-1), {
+			rv = r+1;
+		});
+	};
+	rv;
+},
+//--------------------------------------------------------
+m_set_seq_mode: {
+	arg self,mode;
+	self.seq_mode = mode;
+},
+//--------------------------------------------------------
+m_toggle_seq_active: {
+	arg self;
+	self.seq_active=self.seq_active.not;
+	if (self.seq_active.not,{ self.seq_mute_target_lev = 1.0 ;});
+},
+//--------------------------------------------------------
+m_set_seq_steps: {
+	arg self,steps;
+	self.seq_columns=steps;
+},
+//--------------------------------------------------------
+m_toggle_seq_latch: {
+	arg self;
+	self.seq_latch=self.seq_latch.not;
+},
+//--------------------------------------------------------
+m_set_seq_tempo_division: {
 
-		self.m_trace("m_save_scene ");
-		self.multi.m_store_active_parameters();
-		self.scene=scene;
-		slot=self.scene + ( self.bank * 8);
-		self.scenes.put(slot,self.params.deepCopy);
-		NotificationCenter.notify(\multi,\save_scene,self);
-		self.m_trace("m_save_scene done");
-	}
+	arg self,division;
+	var tpb;
+	switch (
+		division,
+		'1/16',{ tpb = 1; },
+		'1/8',{ tpb = 2; },
+		'1/4',{ tpb = 4; },
+		'1/2',{ tpb = 8; },
+		'1',{ tpb = 16; },
+		'1.',{ tpb = 24; },
+		'2',{ tpb = 32; },
+		'3',{ tpb = 48; },
+		'4',{ tpb = 64; },
+		'5',{ tpb = 80; },
+		'6',{ tpb = 96; }
+	);
+	self.seq_tick_counter = 0;
+	self.seq_ticks_per_beat = tpb;
+},
+//--------------------------------------------------------
+m_get_seq_division: {
 
+	arg self ;
+	var div;
+	switch (
+		self.seq_ticks_per_beat,
+		1, { div = '1/16' } ,
+		2, { div = '1/8' } ,
+		4, { div = '1/4' } ,
+		8, { div = '1/2' } ,
+		16, { div = '1' } ,
+		24, { div = '1.' } ,
+		32, { div = '2' } ,
+		48, { div = '3' } ,
+		64, { div = '4' } ,
+		80, { div = '5' } ,
+		96, { div = '6' }
+
+	);
+	div;
+},
+//--------------------------------------------------------
+// sequencer version of mute with ramp up/down
+m_seq_mute: {
+	arg self, which;
+	var lev = if (which,{0.0;},{1.0;});
+	self.seq_mute_target_lev = lev; 
+	
+},
+//--------------------------------------------------------
+m_seq_update_mute: { 
+
+	arg self;
+	var lev=self.seq_mute_lev;
+	var targ=self.seq_mute_target_lev;
+	var diff = targ - lev ; 
+	var up=self.seq_mute_ramp_up.linlin(0,100,0.001,0.5);
+	var dn=self.seq_mute_ramp_down.linlin(0,100,0.001,0.5);
+	
+	if ( diff > 0.0 , {
+		lev= (lev + up).clip2(targ);
+	});
+	if ( diff < 0.0 , {
+		lev= (lev-dn);
+		if ( lev < 0, {lev=0;});
+	}); 
+ 
+	self.seq_mute_lev=lev;
+	self.grain.set(\mute_level,lev);
+},
+//--------------------------------------------------------
+m_set_seq_mute_ramp_up: {
+	arg self,val;
+	self.seq_mute_ramp_up = val;
+},
+//--------------------------------------------------------
+m_set_seq_mute_ramp_down: {
+	arg self,val;
+	self.seq_mute_ramp_down = val;
+}
+//--------------------------------------------------------
 
 );
+
