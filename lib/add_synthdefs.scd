@@ -171,11 +171,16 @@
 
 	}).add;
 
-	SynthDef(\lfo, {|out,rate=1,level=1|
+	SynthDef(\lfo, {|out,rate=1,level=1,select=0|
 		
-		var lfo;
-		lfo=SinOsc.kr(freq:rate)*level;
-		Out.kr(out,lfo);
+		var sin,rampup,rampdn,rand,snh,sel;
+		sin=SinOsc.kr(freq:rate)*level;
+		rampup=VarSaw.kr(freq:rate,iphase:0,width:1);
+		rampdn=VarSaw.kr(freq:rate,iphase:0,width:0);
+		rand=LFNoise2.kr(freq:rate*5);
+		snh=LFNoise0.kr(freq:rate*5);
+		sel=Select.kr(select,[sin,rampup,rampdn,rand,snh]);
+		Out.kr(out,Lag.kr(sel));
 	}).add;
 
 	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1 |

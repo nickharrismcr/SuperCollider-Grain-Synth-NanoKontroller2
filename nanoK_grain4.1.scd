@@ -14,7 +14,7 @@
 // =====================================================================================================================
 
 
-var f_dump,f_import;
+var f_dump,f_import, f_log_level;
 var f_add_synthdefs;
 
 var g_midi;
@@ -45,6 +45,11 @@ f_import= {
 	this.compileFile(path++"/"++script).();
 };
 //------------------------------------------------------------------------------------------------------------------------
+f_log_level = { 
+	arg level;
+	Log(\main).level = level;
+	[ \gui, \multi, \instrument, \midi, \modulator, \notification ].do { |x| Log(x).level = Log(\main).level; } ;
+};
 //------------------------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------------------------
@@ -507,14 +512,12 @@ f_reset={
 // MAIN
 //-----------------------------------------------------------------------------------------------------------------------
 
-Log(\main).level = \debug;
-[ \gui, \multi, \instrument, \midi, \modulator, \notification ].do { |x| Log(x).level = Log(\main).level; } ;
 
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 MyNotificationCenter.clear;
 // Events will throw on unknown method calls
 Event.strict = true;
-
+f_log_level.(\debug);
 MIDIClient.init;
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
@@ -539,6 +542,7 @@ f={
 	~multi.m_init(g_gui,g_mappings,g_instrument);
 	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
 	Log(\main).debug("Init complete");
+	f_log_level.(\info);
 	nil;
 };
 AppClock.sched(1,f);

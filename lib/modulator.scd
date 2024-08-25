@@ -1,5 +1,5 @@
 (
-    lfos:nil,   
+    lfos:nil,
     m_init:{
         |self|
         self.lfos=Array.fill(8,{
@@ -9,7 +9,8 @@
                 lfo_bus:cbus,
                 lfo_synth:Synth(\lfo,[ \out: cbus ]),
                 target_inst:0,
-                target_param:""
+                target_param:"",
+                wave:0
             );
         });
     },
@@ -23,11 +24,12 @@
         { name.contains("inst");} { self.m_set_target_inst(which,val); }
         { name.contains("par");} { self.m_set_target_param(which,val); }
         { name.contains("rate");} { self.m_set_rate(which,val); }
-        { name.contains("lev");} { self.m_set_level(which, val); };
+        { name.contains("lev");} { self.m_set_level(which, val); }
+        { name.contains("wave");} { self.m_set_wave(which, val); };
     },
     m_set_rate:{
         |self,index,rate|
-        self.lfos[index].lfo_synth.set(\rate,rate.linlin(0,127,0.01,0.5));
+        self.lfos[index].lfo_synth.set(\rate,rate.linlin(0,127,0.001,0.5));
     },
     m_set_level:{
         |self,index,level|
@@ -42,6 +44,14 @@
         |self,index,target_param|
         Log(\modulator).debug("Target param [%] [%]".format(index,target_param));
         self.lfos[index].target_param=target_param;
+    },
+    m_set_wave:{
+        |self,index,wave|
+        var select=[ "sine","ramp up","ramp down","rand","snh"].indexOfEqual(wave);
+        Log(\modulator).debug("Wave [%] [%] [%]".format(index,wave,select));
+        self.lfos[index].wave=select;
+        self.lfos[index].lfo_synth.set(\select,select);
+
     },
     m_update:{
         |self|

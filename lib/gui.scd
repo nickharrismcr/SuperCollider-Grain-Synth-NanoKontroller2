@@ -347,7 +347,7 @@ m_init: {
 		l_type=l_controller[\type]; //can be nil
 
 		if ((l_counter == 0 ), {
-			l_panel4=CompositeView.new(self.lfopanel,Rect(0,0,120,200)).background_(self.darkorange);
+			l_panel4=CompositeView.new(self.lfopanel,Rect(0,0,120,250)).background_(self.darkorange);
 			l_panel4.decorator=FlowLayout(l_panel4.bounds);
 		});
 
@@ -363,10 +363,15 @@ m_init: {
 
 		if (( l_name != nil ), {
 			if (l_type == "menu" ) {
-				if ( l_name.contains("inst")) {
+				case 
+				{ l_name.contains("inst") } {
 					l_items=Array.series(8,1,1);
-				} {
-					l_items=Array.with(" ",mappings.m_get_all_params().keys.asArray).flatten;
+				} 
+				{ l_name.contains("par")} {
+					l_items=Array.with(" ",mappings.m_get_all_params().keys.asArray).flatten.sort;
+				} 
+				{ l_name.contains("wave") } {
+					l_items=[ "sine","ramp up","ramp down","rand","snh"];
 				};
 				l_menu=self.m_menu_proto().copy;
 				l_menu.addit(l_panel4,Rect(0,0,88,20),l_name,l_items,\lfo_change);
@@ -378,7 +383,7 @@ m_init: {
 		});
 		self.lfoparams.put(l_name,[ l_text,l_bar ]);
 		l_counter = l_counter + 1;
-		if ((l_counter == 4 ), { l_counter = 0; } );
+		if ((l_counter == 5 ), { l_counter = 0; } );
 
 	});
 	self.lfopanel.visible_(false);

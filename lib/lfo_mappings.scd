@@ -9,7 +9,7 @@ Proto({
 	~mappings=Dictionary.new(80);
 	~mappingsbyname=Dictionary.new(80);
 
-	~mappings.put("KNOB_1",
+    ~mappings.put("1",
 		(
 			group:1,
 			order:1,
@@ -20,7 +20,7 @@ Proto({
 			init:127,
 			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_1",
+    ~mappings.put("2",
 		(
 			group:1,
 			order:2,
@@ -28,264 +28,319 @@ Proto({
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:60,
-			func:{
-				|self,val,inst|
-				inst.set(\length,val.linlin(0,127,0.0,4.0 ));
-
-			}
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_1",
+    ~mappings.put("3",
 		(
 			group:1,
 			order:3,
-			name:"lfo1rate",
+			name:"lfo1wave",
+			type:"menu",
 			lastval:0,
 			matched:false,
-			init:60,
-			func:{
-				|self,val,inst|
-				inst.set(\lpf,val.linlin(0,127,100,10000 ));
-
-			}
+			init:127,
+			func:nil,
 	));
-
-	~mappings.put("KNOB_2",
+    ~mappings.put("4",
 		(
-			group:2,
+			group:1,
 			order:4,
-			name:"lfo1lev",
+			name:"lfo1rate",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:{
-				|self,val,inst|
-				inst.set(\fb,val.linlin(0,127,0.0,2.0 ));
-			}
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_2",
+    ~mappings.put("5",
+		(
+			group:1,
+			order:5,
+			name:"lfo1lev",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("6",
 		(
 			group:2,
-			order:5,
+			order:6,
 			name:"lfo2inst",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:2,
-			func:{
-				|self,val,inst|
-				inst.set(\sep,val.linlin(0,127,0.0,0.0012 ));
-
-			}
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_2",
+    ~mappings.put("7",
 		(
 			group:2,
-			order:6,
+			order:7,
 			name:"lfo2par",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:60,
-			func:{
-				|self,val,inst|
-				inst.set(\hpf,val.linlin(0,127,10,2000 ));
-
-			}
+			init:127,
+			func:nil,
 	));
-	~mappings.put("KNOB_3",
+    ~mappings.put("8",
 		(
-			group:3,
-			order:7,
-			name:"lfo2rate",
-			lastval:0,
-			matched:false,
-			init:0,
-			func:{
-				|self,val,inst|
-				inst.set(\auxlevel,val.linlin(0,127,0.0001,1.0));
-
-			}
-	));
-	~mappings.put("SHIFT_1+KNOB_3",
-		(
-			group:3,
+			group:2,
 			order:8,
-			name:"lfo2lev",
+			name:"lfo2wave",
+			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_3",
+    ~mappings.put("9",
+		(
+			group:2,
+			order:9,
+			name:"lfo2rate",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("10",
+		(
+			group:2,
+			order:10,
+			name:"lfo2lev",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("11",
 		(
 			group:3,
-			order:9,
+			order:11,
 			name:"lfo3inst",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("KNOB_4",
+    ~mappings.put("12",
 		(
-			group:4,
-			order:10,
+			group:3,
+			order:12,
 			name:"lfo3par",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_4",
+    ~mappings.put("13",
 		(
-			group:4,
-			order:11,
-			name:"lfo3rate",
-			lastval:0,
-			matched:false,
-			init:0,
-			func:nil
-	));
-	~mappings.put("SHIFT_2+KNOB_4",
-		(
-			group:4,
-			order:12,
-			name:"lfo3lev",
-			lastval:0,
-			matched:false,
-			init:0,
-			func:nil
-	));
-
-	~mappings.put("KNOB_5",
-		(
-			group:5,
+			group:3,
 			order:13,
+			name:"lfo3wave",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("14",
+		(
+			group:3,
+			order:14,
+			name:"lfo3rate",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("15",
+		(
+			group:3,
+			order:15,
+			name:"lfo3lev",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("16",
+		(
+			group:4,
+			order:16,
 			name:"lfo4inst",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_5",
+    ~mappings.put("17",
 		(
-			group:5,
-			order:14,
+			group:4,
+			order:17,
 			name:"lfo4par",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_5",
+    ~mappings.put("18",
 		(
-			group:5,
-			order:15,
+			group:4,
+			order:18,
+			name:"lfo4wave",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("19",
+		(
+			group:4,
+			order:19,
 			name:"lfo4rate",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("KNOB_6",
+    ~mappings.put("20",
 		(
-			group:6,
-			order:16,
+			group:4,
+			order:20,
 			name:"lfo4lev",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_6",
+    ~mappings.put("21",
 		(
 			group:5,
-			order:17,
+			order:21,
 			name:"lfo5inst",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_6",
+    ~mappings.put("22",
 		(
 			group:5,
-			order:18,
+			order:22,
 			name:"lfo5par",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("KNOB_7",
+    ~mappings.put("23",
 		(
-			group:7,
-			order:19,
+			group:5,
+			order:23,
+			name:"lfo5wave",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("24",
+		(
+			group:5,
+			order:24,
 			name:"lfo5rate",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_7",
+    ~mappings.put("25",
 		(
 			group:5,
-			order:20,
+			order:25,
 			name:"lfo5lev",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_7",
+    ~mappings.put("26",
 		(
-			group:5,
-			order:21,
+			group:6,
+			order:26,
 			name:"lfo6inst",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("KNOB_8",
+    ~mappings.put("27",
 		(
-			group:5,
-			order:22,
+			group:6,
+			order:27,
 			name:"lfo6par",
 			type:"menu",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_1+KNOB_8",
+    ~mappings.put("28",
 		(
-			group:5,
-			order:23,
+			group:6,
+			order:28,
+			name:"lfo6wave",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("29",
+		(
+			group:6,
+			order:29,
 			name:"lfo6rate",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
-	~mappings.put("SHIFT_2+KNOB_8",
+    ~mappings.put("30",
 		(
-			group:5,
-			order:24,
+			group:6,
+			order:30,
 			name:"lfo6lev",
+			type:"",
 			lastval:0,
 			matched:false,
-			init:0,
-			func:nil
+			init:127,
+			func:nil,
 	));
+
+
 
 	~mappings.keysValuesDo {
 		arg k,v;
