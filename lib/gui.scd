@@ -791,7 +791,7 @@ m_update_gui_play_pos: {
 	{
 		var inst;
 
-		inst=self.multi.list[inst_id];
+		inst=self.multi.list.at(inst_id);
 		if (( inst != nil ),{
 			inst.soundFileView.setSelection(1, [ framepos.floor,(inst.soundFile.numFrames/1100) ]);
 		});

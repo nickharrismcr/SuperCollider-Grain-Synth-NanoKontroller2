@@ -92,6 +92,7 @@ m_new_instrument: {
 		new_inst.m_start_synths();
 		new_inst.m_set_controller_defaults();
 		self.list.add(new_inst);
+
 		self.active=self.inst_count - 1;
 		self.m_store_active_parameters();
 
@@ -258,6 +259,7 @@ m_set_all_inactive: {
 
 	arg self;
 	Log(\multi).debug("m_set_all_inactive");
+ 
 	self.list.do {
 		|inst|
 		inst.active=false;

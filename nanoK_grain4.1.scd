@@ -512,7 +512,8 @@ Log(\main).level = \debug;
 
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 MyNotificationCenter.clear;
-Proto.strict = true;
+// Events will throw on unknown method calls
+Event.strict = true;
 
 MIDIClient.init;
 MIDIIn.connectAll;
@@ -534,7 +535,6 @@ f={
 	g_fx_mappings.m_init();
 	g_fx2_mappings.m_init();
 	g_lfo_mappings.m_init();
-	g_modulator.m_init();
 	g_instrument.m_init(g_gui,g_mappings,~multi);
 	~multi.m_init(g_gui,g_mappings,g_instrument);
 	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
@@ -547,9 +547,11 @@ t=TempoClock.new(16.0);
 
 {
 	Log(\main).debug("Starting...");
+	s.sync;
 	2.wait;
 	g_diskbuf = Buffer.alloc(s,2,2);
 	~multi.m_start_synths();
+	g_modulator.m_init();
 	g_playing=false;
 	~multi.m_new_instrument(g_default_soundfile);
 	MyNotificationCenter.notify( \inst, \mixchange,nil);
@@ -561,11 +563,12 @@ t=TempoClock.new(16.0);
 
 
 
-AppClock.sched(3,{
+AppClock.sched(4,{
 	g_gui.m_update_gui_sequencer();
 	g_modulator.m_update();
 	0.05;
 });
+	
 
 // handler to update GUI play cursor from position sent from grain Synth
 o=OSCFunc( {
