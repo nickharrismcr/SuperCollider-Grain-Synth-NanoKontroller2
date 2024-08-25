@@ -16,14 +16,10 @@ out:nil,
 fx:nil,
 fx2:nil,
 trace:true,
-m_trace: {
-	arg self,t;
-	(self.trace).if { t.debug("Multi"); };
-},
 m_init: {
 	arg self,gui,mappings,proto;
 
-	self.m_trace("init");
+	Log(\multi).debug("init");
 	self.mygui=gui;
 	self.list.do {
 		arg inst;
@@ -41,13 +37,13 @@ m_init: {
 	if ((self.mappings==nil), { self.mappings=mappings.deepCopy; });
 	if ((self.proto==nil), { self.proto=proto; });
 	self.inst_count=0;
-	self.m_trace("init done");
+	Log(\multi).debug("init done");
 
 },
 m_start_synths: {
 	
 	arg self;
-	self.m_trace("Starting synths");
+	Log(\multi).debug("Starting synths");
 	self.mixbus = Bus.audio(s,2);
 	self.fxbus = Bus.audio(s,2);
 	self.fx2bus = Bus.audio(s,2);
@@ -59,7 +55,7 @@ m_start_synths: {
 },
 m_active: {
 	arg self;
-	//self.m_trace("active %".format(self.active));
+	//Log(\multi).debug("active %".format(self.active));
 	self.list.at(self.active);
 },
 m_get: {
@@ -68,16 +64,16 @@ m_get: {
 },
 m_set_active: {
 	arg self,id;
-	self.m_trace("set active");
+	Log(\multi).debug("set active");
 	self.active=id;
 	self.list.at(self.active).active = true;
-	self.m_trace("set active done");
+	Log(\multi).debug("set active done");
 },
 m_store_active_parameters: {
 	arg self;
-	self.m_trace("instruments store_active_parameters");
+	Log(\multi).debug("instruments store_active_parameters");
 	self.m_active().m_store_parameters();
-	self.m_trace("instruments store_active_parameters done");
+	Log(\multi).debug("instruments store_active_parameters done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // add a new instrument
@@ -86,7 +82,7 @@ m_new_instrument: {
 	arg self,soundfile;
 	var new_inst,slider;
 
-	self.m_trace("new_instrument");
+	Log(\multi).debug("new_instrument");
 	{
 		self.m_set_all_inactive();
 		self.inst_count=self.inst_count + 1;
@@ -110,7 +106,7 @@ m_new_instrument: {
 		});
 		NotificationCenter.notify(\multi,\changed_inst,self.active);
 		NotificationCenter.notify( \inst, \mixchange,nil);
-		self.m_trace("new_instrument done");
+		Log(\multi).debug("new_instrument done");
 	}.defer;
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -120,7 +116,7 @@ m_new_instrument_clone: {
 	arg self;
 	var new_inst,slider,params,soundfile;
 
-	self.m_trace("new_instrument_clone");
+	Log(\multi).debug("new_instrument_clone");
 	{
 		if ( (self.inst_count < 8), {
 			self.m_store_active_parameters();
@@ -130,7 +126,7 @@ m_new_instrument_clone: {
 			self.m_active().params=params.deepCopy;
 			self.m_active().m_set_synth();
 		});
-		self.m_trace("f_new_instrument done");
+		Log(\multi).debug("f_new_instrument done");
 
 	}.defer;
 },
@@ -140,7 +136,7 @@ m_set_instrument: {
 
 	arg self,inst_no;
 
-	self.m_trace("set instrument % ".format(inst_no));
+	Log(\multi).debug("set instrument % ".format(inst_no));
 	if (( inst_no < self.inst_count ), {
 
 		self.m_store_active_parameters();
@@ -170,7 +166,7 @@ m_toggle_solo: {
 
 	// channel already solo'd, unmute all
 	if (( inst_id == self.soloed ),{
-		self.m_trace("unsolo channel %".format(inst_id));
+		Log(\multi).debug("unsolo channel %".format(inst_id));
 		self.list.do {
 			arg inst;
 			inst.m_set_mute(false);
@@ -178,7 +174,7 @@ m_toggle_solo: {
 		self.soloed = -1;
 	},{
 		// solo a new channel
-		self.m_trace("new solo channel %".format(inst_id));
+		Log(\multi).debug("new solo channel %".format(inst_id));
 		self.list.do {
 			arg inst;
 			inst.m_set_mute(true);
@@ -240,7 +236,7 @@ m_update_gui_grain_display: {
 
 	arg self;
 	{
-		self.m_trace("update_gui_grain_display");
+		Log(\multi).debug("update_gui_grain_display");
 		self.list.do {
 			arg inst;
 
@@ -253,7 +249,7 @@ m_update_gui_grain_display: {
 				});
 			});
 		};
-		self.m_trace("update_gui_grain_display done");
+		Log(\multi).debug("update_gui_grain_display done");
 	}.defer;
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -261,12 +257,12 @@ m_update_gui_grain_display: {
 m_set_all_inactive: {
 
 	arg self;
-	self.m_trace("m_set_all_inactive");
+	Log(\multi).debug("m_set_all_inactive");
 	self.list.do {
 		|inst|
 		inst.active=false;
 	};
-	self.m_trace("m_set_all__inactive done");
+	Log(\multi).debug("m_set_all__inactive done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // load mappings from save for currently active instrument for display
@@ -275,13 +271,13 @@ m_load_active_parameters: {
 	arg self;
 	var inst,mapping;
 
-	self.m_trace("Load active parameters ");
+	Log(\multi).debug("Load active parameters ");
 	inst=self.m_active();
 	inst.params.keysValuesDo {
 
 		arg k,v;
 
-		self.m_trace("Load active parameters % = % ".format(k,v));
+		Log(\multi,"Load active parameters % = % ".format(k,v));
 		mapping=self.mappings.m_get(k);
 		if ((mapping[\name]!=nil),{
 			mapping[\lastval]=v;
@@ -289,7 +285,7 @@ m_load_active_parameters: {
 			NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 		});
 	};
-	self.m_trace("Load active parameters done");
+	Log(\multi).debug("Load active parameters done");
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // randomize a patch
@@ -360,7 +356,7 @@ m_load_patch: {
 	arg self,path;
 	var patch, inst;
 
-	self.m_trace("load_patch");
+	Log(\multi).debug("load_patch");
 
 	self.m_init();
 
@@ -384,7 +380,7 @@ m_load_patch: {
 			inst.params.put(cont,val);
 		});
 		if (( line[0] == "@" ),{
-			self.m_trace("Set parameters");
+			Log(\multi).debug("Set parameters");
 			inst.params.keysValuesDo {
 				arg cont,val;
 				mapping=self.mappings.m_get(cont);
@@ -417,7 +413,7 @@ m_load_patch: {
 			inst.seq_latch=(line[2]=="true");
 		});
 	};
-	self.m_trace("load_patch done");
+	Log(\multi).debug("load_patch done");
 };
 
 

@@ -10,6 +10,7 @@ mixer_levels:nil,
 mixer_pans:nil,
 mixer_auxs:nil,
 mixer_aux2s:nil,
+mixer_lpfs:nil,
 bank_items:nil,
 mappings:nil,
 params:nil,
@@ -17,12 +18,15 @@ paramsel:nil,
 mixersel:nil,
 fxsel:nil,
 fx2sel:nil,
+lfosel:nil,
 parampanel:nil,
 mixerpanel:nil,
 fxparams:nil,
 fxpanel:nil,
 fx2params:nil,
 fx2panel:nil,
+lfoparams:nil,
+lfopanel:nil,
 sequencer:nil,
 seq_buttons:nil,
 seq_rows:16,
@@ -46,15 +50,9 @@ darkblue:Color.new255(0,150,150),
 darkred:Color.new255(100,0,0),
 blue:Color.new255(0,155,255),
 lightblue:Color.new255(0,255,255),
-trace:true,
-
-m_trace: {
-	arg self, txt;
-	(self.trace).if { txt.debug("GUI"); };
-},
 // construct the gui
 m_init: {
-	arg self, multi,mappings,fx_mappings,fx2_mappings;
+	arg self, multi,mappings,fx_mappings,fx2_mappings,lfo_mappings;
 
 	var l_scene_item_panel, l_bank_item_panel, l_inst_item_panel, l_cont_list;
 	var l_inst_level_panel;
@@ -62,11 +60,11 @@ m_init: {
 	var l_randomize_button, l_load_patch_button, l_save_patch_button;
 	var l_record_button, l_load_file_button, l_reset_button;
 	var l_play_from_disk_button;
-	var l_counter,l_panel2,l_panel3,l_ccname;
+	var l_counter,l_panel2,l_panel3,l_panel4,l_ccname;
 	var l_bpm,l_bpm_label;
 	var l_ramp_up_label,l_ramp_down_label;
 
-	self.m_trace("init_gui");
+	Log(\gui).debug("init_gui");
 	self.win = Window.new("NanoKontrol 2 Granulator", Rect(50, 50, 1400, 800), false).front;
 	self.win.background = Color.grey(0.1, 0.9);
 
@@ -75,6 +73,7 @@ m_init: {
 	self.params=Dictionary.new();
 	self.fxparams=Dictionary.new();
 	self.fx2params=Dictionary.new();
+	self.lfoparams=Dictionary.new();
 	self.mappings=mappings;
 
 	self.paramsel=StaticText.new(self.win,Rect(33,380,120,20)).background_(self.greyblue).stringColor_(Color.black).align_(\center);
@@ -109,12 +108,24 @@ m_init: {
 		NotificationCenter.notify(\gui,\gui_sel,3);
 	};
 
-	self.parampanel=CompositeView.new(self.win,Rect(30,400,1000,550));
-	self.parampanel.decorator=FlowLayout(self.parampanel.bounds);
+	self.lfosel=StaticText.new(self.win,Rect(532,380,120,20)).background_(self.darkorange).stringColor_(Color.black).align_(\center);
+	self.lfosel.string_("LFOs");
+	self.lfosel.font = Font("Monaco",10);
+	self.lfosel.mouseDownAction={
+		arg  view,x,y,modifiers,buttonNumber,clickCount;
+		NotificationCenter.notify(\gui,\gui_sel,4);
+	};
 
+//------------------------------------------------------------------------------------------------------
+//------------------------------------------------------------------------------------------------------
+//------------------------------------------------------------------------------------------------------
 	// controllers are in a dictionary, which is unordered.
 	// we need to sort them by the controllers \order property before adding to the guinst.
-	self.m_trace("init_gui controllers");
+	Log(\gui).debug("init_gui controllers");
+
+	self.parampanel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.parampanel.decorator=FlowLayout(self.parampanel.bounds);
+	
 	l_cont_list = Array.new;
 	mappings.m_get_all().collect({
 		|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
@@ -145,7 +156,7 @@ m_init: {
 		if ((l_name == nil ), { l_text.visible_(false); });
 
 		if (( l_name != nil ), {
-			self.m_trace("Add %".format(l_name));
+			Log(\gui).debug("Add %".format(l_name));
 			l_bar=self.m_hbar_proto().copy;
 			l_ccname=self.mappings.m_get_param(l_name);
 			l_bar.addit(l_panel2,Rect(0,0,88,20),l_ccname,self.blue,\control_change);
@@ -156,8 +167,8 @@ m_init: {
 		l_counter = l_counter + 1;
 		if ((l_counter == 3 ), { l_counter = 0; } );
 	});
-
-	self.m_trace("init_gui mixer");
+//------------------------------------------------------------------------------------------------------
+	Log(\gui).debug("init_gui mixer");
 	self.mixerpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
 	self.mixerpanel.decorator=FlowLayout(self.mixerpanel.bounds);
 	self.mixerpanel.visible_(false);
@@ -167,7 +178,7 @@ m_init: {
 		arg  i;
 		var l_controller,l_name,l_text,l_item;
 
-		l_panel2=CompositeView.new(self.mixerpanel,Rect(0,0,120,200)).background_(self.darkblue);
+		l_panel2=CompositeView.new(self.mixerpanel,Rect(0,0,120,245)).background_(self.darkblue);
 		l_panel2.decorator=FlowLayout(l_panel2.bounds);
 		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 		l_item.font = Font("Monaco",10);
@@ -180,6 +191,16 @@ m_init: {
 		l_item.updateit(1.0);
 		self.mixer_levels = self.mixer_levels.add([l_text,l_item]);
 
+				
+		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("LPF %".format(i+1));
+		l_text=StaticText.new(l_panel2,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("0");
+		l_item=self.m_hbar_proto().copy;
+		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\lpf_change);
+		l_item.updateit(1.0);
+		self.mixer_lpfs = self.mixer_lpfs.add([l_text,l_item]);
 
 		l_item=StaticText.new(l_panel2,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 		l_item.font = Font("Monaco",10);
@@ -211,9 +232,11 @@ m_init: {
 		l_item.addit(l_panel2,Rect(0,0,88,20),"%".format(i),self.blue,\aux2_change);
 		l_item.updateit(0.0);
 		self.mixer_aux2s = self.mixer_aux2s.add([l_text,l_item]);
-	};
 
-	self.m_trace("init_gui fx");
+
+	};
+//------------------------------------------------------------------------------------------------------
+	Log(\gui).debug("init_gui fx");
 	self.fxpanel=CompositeView.new(self.win,Rect(30,400,1000,550));
 	self.fxpanel.decorator=FlowLayout(self.fxpanel.bounds);
 
@@ -257,8 +280,8 @@ m_init: {
 
 	});
 	self.fxpanel.visible_(false);
-
-	self.m_trace("init_gui fx2");
+//------------------------------------------------------------------------------------------------------
+	Log(\gui).debug("init_gui fx2");
 	self.fx2panel=CompositeView.new(self.win,Rect(30,400,1000,550));
 	self.fx2panel.decorator=FlowLayout(self.fx2panel.bounds);
 
@@ -302,17 +325,66 @@ m_init: {
 
 	});
 	self.fx2panel.visible_(false);
-	/*		l_bank_item_panel=CompositeView.new(self.win,Rect(30,760,900,25));
-	l_bank_item_panel.decorator=FlowLayout(l_bank_item_panel.bounds);
+	 
+	//------------------------------------------------------------------------------------------------------
+	Log(\gui).debug("init_gui lfos");
+	self.lfopanel=CompositeView.new(self.win,Rect(30,400,1000,550));
+	self.lfopanel.decorator=FlowLayout(self.lfopanel.bounds);
 
-	self.bank_items=Array.fill(8, {
-	|i|
-	var l_item;
-	l_item=StaticText.new(l_bank_item_panel,50@20).background_(self.blue).string_("bank %".format(i+1)).align_(\center);
-	l_item.font = Font("Monaco",10);
-	});*/
+	l_cont_list = Array.new;
+	lfo_mappings.m_get_all().collect({
+		|item,key|  l_cont_list=l_cont_list.add([ item[\order],item ]);
+	});
 
-	self.m_trace("init_gui insts");
+	l_counter=0;
+	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
+
+		arg  x;
+		var l_controller,l_name,l_text,l_menu,l_bar,l_items,l_type;
+
+		# z,l_controller = x;
+		l_name=l_controller[\name];
+		l_type=l_controller[\type]; //can be nil
+
+		if ((l_counter == 0 ), {
+			l_panel4=CompositeView.new(self.lfopanel,Rect(0,0,120,200)).background_(self.darkorange);
+			l_panel4.decorator=FlowLayout(l_panel4.bounds);
+		});
+
+		l_text=StaticText.new(l_panel4,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_text.font = Font("Monaco",10);
+		l_text.string_(l_name);
+		if ((l_name == nil ), { l_text.visible_(false); });
+
+		l_text=StaticText.new(l_panel4,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("%".format(l_controller[\init]));
+		l_text.font = Font("Monaco",10);
+		if ((l_name == nil ), { l_text.visible_(false); });
+
+		if (( l_name != nil ), {
+			if (l_type == "menu" ) {
+				if ( l_name.contains("inst")) {
+					l_items=Array.series(8,1,1);
+				} {
+					l_items=Array.with(" ",mappings.m_get_all_params().keys.asArray).flatten;
+				};
+				l_menu=self.m_menu_proto().copy;
+				l_menu.addit(l_panel4,Rect(0,0,88,20),l_name,l_items,\lfo_change);
+			} {
+				l_bar=self.m_hbar_proto().copy;
+				l_bar.addit(l_panel4,Rect(0,0,88,20),l_name,self.blue,\lfo_change);
+				l_bar.updateit(0.1);
+			};
+		});
+		self.lfoparams.put(l_name,[ l_text,l_bar ]);
+		l_counter = l_counter + 1;
+		if ((l_counter == 4 ), { l_counter = 0; } );
+
+	});
+	self.lfopanel.visible_(false);
+
+	//------------------------------------------------------------------------------------------------------
+	Log(\gui).debug("init_gui insts");
 	l_inst_item_panel=CompositeView.new(self.win,Rect(30,0,900,25));
 	l_inst_item_panel.decorator=FlowLayout(l_inst_item_panel.bounds);
 
@@ -358,7 +430,7 @@ m_init: {
 	//update_gui_bank_items.(inst);
 	self.m_update_gui_inst_items();
 
-	self.m_trace("init_gui scenes");
+	Log(\gui).debug("init_gui scenes");
 
 	l_scene_item_panel=CompositeView.new(self.win,Rect(30,130,1400,25));
 	l_scene_item_panel.decorator=FlowLayout(l_scene_item_panel.bounds);
@@ -599,17 +671,22 @@ m_init: {
 	NotificationCenter.register(\inst,\cc_change,self.win, {
 		arg  name,val,matched;
 	
-		self.m_update_inst_gui(name,val,matched);
+		self.m_update_param_gui("inst",self.params,name,val,matched);
 	});
 
 	NotificationCenter.register(\fx,\cc_change,self.win, {
 		arg  name,val,matched;
-		self.m_update_fx_gui(name,val,matched);
+		self.m_update_param_gui("fx",self.fxparams,name,val,matched);
 	});
 
 	NotificationCenter.register(\fx2,\cc_change,self.win, {
 		arg  name,val,matched;
-		self.m_update_fx2_gui(name,val,matched);
+		self.m_update_param_gui("fx2",self.fx2params,name,val,matched);
+	});
+
+	NotificationCenter.register(\lfos,\cc_change,self.win, {
+		arg  name,val,matched;
+		self.m_update_param_gui("lfo",self.lfoparams,name,val,matched);
 	});
 
 	NotificationCenter.register( \multi, \changed_inst, self.win, {
@@ -638,7 +715,7 @@ m_init: {
 		self.m_update_mixer();
 	});
 
-	self.m_trace("init_gui done");
+	Log(\gui).debug("init_gui done");
 	// prevent rescheduling
 	nil;
 },
@@ -682,7 +759,7 @@ m_update_gui_scene_items: {
 	var snap;
 
 	{
-		self.m_trace("update_gui_scene_items");
+		Log(\gui).debug("update_gui_scene_items");
 		self.scene_items.do {
 
 			arg   x,i;
@@ -697,12 +774,12 @@ m_update_gui_scene_items: {
 				if (( inst.scene != nil), {
 
 					if (  ( i == inst.scene ), {
-						self.scene_items[i].background_(Color.cyan);
+						self.scene_items[i].background_(self.orange);
 					})
 				});
 			});
 		};
-		self.m_trace("update_gui_scene_items done");
+		Log(\gui).debug("update_gui_scene_items done");
 	}.defer;
 },
 
@@ -722,20 +799,24 @@ m_update_gui_play_pos: {
 	}.defer;
 },
 
+ 
 //---------------------------------------------------------------------------------------------------------------------------------------------
-// refresh the slider position etc of a gui inst parameter item
-m_update_inst_gui: {
+// refresh the slider position etc of a gui parameter item
+m_update_param_gui: {
 
-	arg self,  param , val, matched ;
+	arg self, name, array,  param , val, matched ;
 	{
 		var item,text,bar;
-		self.m_trace("update_gui_inst_param v % p % m % ".format(val,param,matched));
+		Log(\gui).debug("update_gui_%_param v % p % m % ".format(name,val,param,matched));
 
-		if (( param != nil ),{
-			item=self.params.at(param);
-			if (( item != nil ), {
+		item=array.at(param);
 
-				# text, bar = item;
+		if (( item == nil ), { "item is nil".postln; });
+
+		if (( item != nil ), {
+
+			# text, bar = item;
+			try {
 				if (( val != nil), {
 					text.string_("%".format(val));
 					bar.updateit(val.linlin(0,127,0.0,1.0));
@@ -748,79 +829,12 @@ m_update_inst_gui: {
 				{
 					text.background_(self.darkgreen);
 					bar.setcolor(self.blue);
-				});
-			});
-		});
-		//self.m_trace("update_gui_inst_param done");
-	}.defer;
-},
-//---------------------------------------------------------------------------------------------------------------------------------------------
-// refresh the slider position etc of a gui fx parameter item
-m_update_fx_gui: {
-
-	arg self,  param , val, matched ;
-	{
-		var item,text,bar;
-		self.m_trace("update_gui_fx_param v % p % m % ".format(val,param,matched));
-
-		item=self.fxparams.at(param);
-
-		if (( item == nil ), { "item is nil".postln; });
-
-		if (( item != nil ), {
-
-			# text, bar = item;
-			if (( val != nil), {
-				text.string_("%".format(val));
-				bar.updateit(val.linlin(0,127,0.0,1.0));
-			});
-
-			if (( matched == true ),{
-				text.background_(Color.green);
-				bar.setcolor(Color.white);
-			},
-			{
-				text.background_(self.darkgreen);
-				bar.setcolor(self.blue);
-			});
+				}); 
+			} {};
+			
 		});
 
-		self.m_trace("update_gui_fx_param done");
-	}.defer;
-},
-
-//---------------------------------------------------------------------------------------------------------------------------------------------
-// refresh the slider position etc of a gui fx2 parameter item
-m_update_fx2_gui: {
-
-	arg self,  param , val, matched ;
-	{
-		var item,text,bar;
-		self.m_trace("update_gui_fx2_param v % p % m % ".format(val,param,matched));
-
-		item=self.fx2params.at(param);
-
-		if (( item == nil ), { "item is nil".postln; });
-
-		if (( item != nil ), {
-
-			# text, bar = item;
-			if (( val != nil), {
-				text.string_("%".format(val));
-				bar.updateit(val.linlin(0,127,0.0,1.0));
-			});
-
-			if (( matched == true ),{
-				text.background_(Color.green);
-				bar.setcolor(Color.white);
-			},
-			{
-				text.background_(self.darkgreen);
-				bar.setcolor(self.blue);
-			});
-		});
-
-		self.m_trace("update_gui_fx2_param done");
+		Log(\gui).debug("update_gui_%_param done".format(name));
 	}.defer;
 },
 
@@ -833,13 +847,13 @@ m_update_gui_grain_window: {
 	var pos,size;
 
 	{
-		//self.m_trace("m_update_gui_grain_window");
+		//Log(\gui).debug("m_update_gui_grain_window");
 		pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
 		size=inst.soundFileView.numFrames * inst.scan_width;
 
 		if ( size < 5000,{ size =5000; });
 		inst.soundFileView.setSelection(0,[ pos, size ]);
-		//self.m_trace("m_update_gui_grain_window done");
+		//Log(\gui).debug("m_update_gui_grain_window done");
 	}.defer;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
@@ -848,7 +862,7 @@ m_update_gui_inst_items: {
 
 	arg self;
 	{
-		self.m_trace("update_gui_inst_items");
+		Log(\gui).debug("update_gui_inst_items");
 		self.inst_items.do {
 
 			arg item,id;
@@ -873,7 +887,7 @@ m_update_gui_inst_items: {
 				});
 			});
 		};
-		self.m_trace("update_gui_inst_items done");
+		Log(\gui).debug("update_gui_inst_items done");
 	}.defer;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
@@ -881,33 +895,20 @@ m_update_gui_inst_items: {
 m_show_mixer: {
 
 	arg self;
-	self.m_trace("show mixer %".format(self.mode));
+	Log(\gui).debug("show mixer %".format(self.mode));
 	{
+		self.mixerpanel.visible_(false);
+		self.parampanel.visible_(false);
+		self.fxpanel.visible_(false);
+		self.fx2panel.visible_(false);
+		self.lfopanel.visible_(false);
+
 		switch (self.mode,
-			0, {
-				self.mixerpanel.visible_(false);
-				self.parampanel.visible_(true);
-				self.fxpanel.visible_(false);
-				self.fx2panel.visible_(false);
-			},
-			1, {
-				self.mixerpanel.visible_(true);
-				self.parampanel.visible_(false);
-				self.fxpanel.visible_(false);
-				self.fx2panel.visible_(false);
-			},
-			2, {
-				self.mixerpanel.visible_(false);
-				self.parampanel.visible_(false);
-				self.fxpanel.visible_(true);
-				self.fx2panel.visible_(false);
-			},
-			3, {
-				self.mixerpanel.visible_(false);
-				self.parampanel.visible_(false);
-				self.fxpanel.visible_(false);
-				self.fx2panel.visible_(true);
-			}
+			0, {self.parampanel.visible_(true);},
+			1, {self.mixerpanel.visible_(true);},
+			2, {self.fxpanel.visible_(true);},
+			3, {self.fx2panel.visible_(true);},
+			4, {self.lfopanel.visible_(true);},
 		);
 	}.defer;
 },
@@ -917,7 +918,7 @@ m_update_mixer: {
 
 	arg self;
 	{
-		self.m_trace("m_update_mixer");
+		Log(\gui).debug("m_update_mixer");
 
 		self.mixer_levels.do {
 
@@ -999,7 +1000,27 @@ m_update_mixer: {
 				bar.setcolor(Color.gray(0.4));
 			});
 		};
-		self.m_trace("m_update_mixer done");
+		self.mixer_lpfs.do {
+
+			arg item,id;
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.lpfreq));
+				bar.updateit(inst.lpfreq.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				// if (( inst.aux2_matched == true ),{
+				// 	bar.setcolor(self.lightblue);
+				// });
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
+		Log(\gui).debug("m_update_mixer done");
 	}.defer;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
@@ -1083,7 +1104,6 @@ m_hbar_proto: {
 
 			arg self,parent,rect,ccname,color,event;
 			var bar;
-
 			self.ccname=ccname;
 			self.event=event;
 			// (1) create a UserView
@@ -1107,10 +1127,11 @@ m_hbar_proto: {
 			self.view=bar;
 			self.view.mouseMoveAction={
 				arg v,x,y;
-				var ccval,ccname;
+				var ccval;
 				if (( (x >= 0) && (x <= self.view.bounds.width) && (y >= 0) && (y <= self.view.bounds.height) ), {
 					ccval=x.linlin(0,self.view.bounds.width,0,127).floor;
 					NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,ccval));
+					Log(\gui).debug("bar move % % %".format(self.ccname,ccval,self.event));
 				});
 			};
 		},
@@ -1128,6 +1149,38 @@ m_hbar_proto: {
 				self.view.refresh;
 			}.defer;
 		}
+	)
+},
+// prototype for dropdown menu 
+m_menu_proto: {
+	arg self;
+	(
+
+		view:0,
+		ccname:"",
+		event:nil,
+		addit: {
+
+			arg self,parent,rect,ccname,items,event;
+
+			self.ccname=ccname;
+			self.event=event;
+			self.view=PopUpMenu(parent,rect);
+			self.view.items = items;
+			self.view.value = 0;
+			self.view.background = Color.black;
+			self.view.stringColor = Color.white;
+			self.view.action={
+				arg  view;
+				NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,view.item));
+			};
+		},
+		updateit: {
+			arg  self,v;
+			{
+				self.view.item=v;
+			}.defer;
+		},
 	)
 }
 );

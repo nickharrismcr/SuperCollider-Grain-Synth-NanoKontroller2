@@ -1,8 +1,10 @@
+
 // assigns dictionary of midi control / instrument param mapping definitions to passed in vars
 (
+
 mappings:nil,
 groups:nil,
-
+ratios:nil,
 m_init: {
 	arg self;
 
@@ -17,7 +19,7 @@ m_init: {
 			name:"master vol",
 			lastval:0,
 			matched:false,
-			init:127,
+			init:0,
 			func:{
 				|self,val,inst|
 				inst.out.set(\vol,val.linlin(0,127,0.0,1.0 )*inst.mute);
@@ -113,9 +115,8 @@ m_init: {
 			matched:false,
 			init:67,
 			func:{
-				|self,val,inst|
-				//inst.sample_rate=val.linexp(0,127,0.1,8 );
-				inst.sample_rate=[ 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0 ].at(val.linlin(0,127,0.001,6 ).asInteger);
+				|ev,val,inst|
+				inst.sample_rate=self.ratios.at(val.linlin(0,127,0.001,self.ratios.size ).asInteger);
 				inst.grain.set(\rate, inst.sample_rate + inst.fine_rate);
 			},
 
@@ -146,7 +147,7 @@ m_init: {
 			init:64,
 			func:{
 				|self,val,inst|
-				inst.fine_rate=val.linlin(0,127,-0.1,0.1 );
+				inst.fine_rate=val.linlin(0,127,-0.2,0.2 );
 				inst.grain.set(\rate,inst.sample_rate+inst.fine_rate);
 			},
 
@@ -743,6 +744,10 @@ m_get_all: {
 	arg self,key;
 	self.mappings;
 },
+m_get_all_params: {
+	arg self;
+	self.params;
+},
 m_get: {
 	arg self,key;
 	self.mappings[key];
@@ -754,5 +759,17 @@ m_get_group: {
 m_get_param: {
 	arg self,key;
 	self.params[key];
+},
+m_set_scale: {
+	// pitch quantization
+	arg self,scale_degrees;
+	var tonic = 60;
+	var octaves = 10;
+	var scaleMIDI = Array.fill(octaves, { |i|
+		scale_degrees + (12 * i)+12;
+	}).flat;
+	var scaleFrequencies = scaleMIDI.midicps;
+	var tonicFreq = tonic.midicps;
+	self.ratios = scaleFrequencies / tonicFreq;
 }
 );

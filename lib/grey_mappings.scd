@@ -6,7 +6,7 @@
 
 		self.mappings=Dictionary.new(80);
 
-		"add greyhole mappings".postln;
+ 
 		self.mappings.put("KNOB_1",
 			(
 				group:1,
@@ -114,7 +114,7 @@
 
 				}
 		));
-		"done add greyhole mappings".postln;
+ 
 	},
 	m_clear_all_matches: {
 		arg self;

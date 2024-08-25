@@ -37,6 +37,7 @@ aux:0,
 aux_matched:false,
 aux2:0,
 aux2_matched:false,
+lpfreq:127,
 mygui:nil,
 trace:true,
 sequencer:nil,
@@ -52,15 +53,11 @@ seq_mute_lev:1.0,
 seq_mute_target_lev:1.0,
 seq_mute_ramp_up:50,
 seq_mute_ramp_down:50,
-m_trace:{
-	arg self,s;
-	(self.trace).if { s.debug("Instrument %".format(self.id));};
-},
 m_init: {
 
 	arg self,gui,mappings,multi;
 
-	self.m_trace("init");
+	Log(\instrument).debug("init");
 	self.mappings=mappings.deepCopy;
 	self.mygui=gui;
 	self.multi=multi;
@@ -85,7 +82,7 @@ m_init: {
 	self.delbuf1=Buffer.alloc(s,44100*8,1);
 	self.delbuf2=Buffer.alloc(s,44100*8,1);
 	self.m_init_seq();
-	self.m_trace("init done");
+	Log(\instrument).debug("init done");
 
 
 },
@@ -96,12 +93,12 @@ m_setcontrol: {
 	arg self,name,val;
 	var mapping,lastvalue,matched,param,group;
 
-	self.m_trace("setcontrol % % ".format(name,val));
+	Log(\instrument).debug("setcontrol % % ".format(name,val));
 	if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
 		mapping=self.mappings.m_get(name);
 
 		if (( mapping != nil ), {
-			self.m_trace(" inst id % : % = % => %  matched % ".format(self.id,name,val, mapping[\name], mapping[\matched] ));
+			Log(\instrument).debug(" inst id % : % = % => %  matched % ".format(self.id,name,val, mapping[\name], mapping[\matched] ));
 			param=mapping[\name];
 			self.m_unmatch_group(mapping);
 			if (( val == mapping[\lastval]),{
@@ -122,14 +119,14 @@ m_setcontrol_gui: {
 	arg self,name,val;
 	var mapping,param,group;
 
-	self.m_trace("gui setcontrol % % ".format(name,val));
+	Log(\instrument).debug("gui setcontrol % % ".format(name,val));
 
 
 	if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
 		mapping=self.mappings.m_get(name);
 
 		if (( mapping != nil ), {
-			self.m_trace(" inst id % : % = % => %    ".format(self.id,name,val, mapping[\name]  ));
+			Log(\instrument).debug(" inst id % : % = % => %    ".format(self.id,name,val, mapping[\name]  ));
 			param=mapping[\name];
 			mapping[\lastval]=val;
 			if (( mapping[\name] != nil ), {
@@ -139,6 +136,26 @@ m_setcontrol_gui: {
 		});
 	});
 },
+m_add_lfo: {
+
+	arg self,name,val;
+	var mapping,param,group,control,base,mod;
+	Log(\instrument).debug("lfo setcontrol % % ".format(name,val));
+	control=self.mappings.m_get_param(name);
+	mapping=self.mappings.m_get(control);
+ 
+	if (( mapping != nil ), {
+		
+		param=mapping[\name];
+		base=mapping[\lastval];
+		mod=(base+val).clip(0,127);
+		Log(\instrument).debug(" inst id % : % = % => %    ".format(self.id,name,mod, mapping[\name]  ));
+		if (( mapping[\name] != nil ), {
+			mapping.func(mod,self);
+		});
+		NotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
+	});
+},
 //------------------------------------------------------------------------------------------------------------------------
 // start synths for an instrument
 
@@ -146,7 +163,7 @@ m_start_synths: {
 
 	arg self;
 
-	self.m_trace("m_start_synths");
+	Log(\instrument).debug("m_start_synths");
 	self.out=Synth(\out,
 		[
 			\in:self.outbus,
@@ -161,11 +178,11 @@ m_start_synths: {
 	self.rev=Synth(\rev, [ \in:self.reverbbus, \out: self.outbus ]);
 	self.del=Synth(\delay , [ \in:self.delaybus, \out: self.outbus, \buf1: self.delbuf1, \buf2: self.delbuf2 ]);
 	self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
-	self.m_trace("out node % ".format(self.out.nodeID));
-	self.m_trace("grain node % ".format(self.grain.nodeID));
-	self.m_trace("rev node % ".format(self.rev.nodeID));
-	self.m_trace("del node % ".format(self.del.nodeID));
-	self.m_trace("m_start_synths done");
+	Log(\instrument).debug("out node % ".format(self.out.nodeID));
+	Log(\instrument).debug("grain node % ".format(self.grain.nodeID));
+	Log(\instrument).debug("rev node % ".format(self.rev.nodeID));
+	Log(\instrument).debug("del node % ".format(self.del.nodeID));
+	Log(\instrument).debug("m_start_synths done");
 
 },
 
@@ -183,7 +200,7 @@ m_set_controller_defaults: {
 		if (( v[\name] != nil ), {
 			param=v[\name];
 			v.func(v[\init],self);
-			self.m_trace("Initialised % = % ".format(v[\name],v[\init]));
+			Log(\instrument).debug("Initialised % = % ".format(v[\name],v[\init]));
 			NotificationCenter.notify(\inst,\cc_change,Array.with(param,v[\init],false));
 		});
 	};
@@ -195,7 +212,7 @@ m_setvol: {
 
 	arg self,val,forced;
 
-	self.m_trace("setvol % % ".format(self.id, val));
+	Log(\instrument).debug("setvol % % ".format(self.id, val));
 	if (( (self.vol_matched == false) && (forced.not)),{
 		if (( self.vol == val ),{
 			self.vol_matched = true;
@@ -212,16 +229,31 @@ m_setpan: {
 
 	arg self,val,forced;
 
-	self.m_trace("setpan % % ".format(self.id, val));
+	Log(\instrument).debug("setpan % % ".format(self.id, val));
 	if (( (self.pan_matched == false ) && (forced.not)),{
 		if (( self.pan == val ),{
 			self.pan_matched = true;
 		});
 	},{
-		self.m_trace("pan %".format(val));
+		Log(\instrument).debug("pan %".format(val));
 		self.pan = val;
 		self.out.set(\pan,self.pan.linlin(0,127,-1.0,1.0 ));
 	});
+	NotificationCenter.notify(\inst,\mixchange);
+},
+
+//------------------------------------------------------------------------------------------------------------------------
+// set instrument mix lpf
+m_set_mix_lpf: {
+
+	arg self,val,forced;
+
+	Log(\instrument).debug("setlpf % % ".format(self.id, val));
+
+	Log(\instrument).debug("lpf %".format(val));
+	self.lpfreq = val;
+	self.out.set(\lpfreq,self.lpfreq.linexp(0,127,10,20000));
+ 
 	NotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -230,7 +262,7 @@ m_setaux: {
 
 	arg self,val,forced;
 
-	self.m_trace("setaux % % ".format(self.id, val));
+	Log(\instrument).debug("setaux % % ".format(self.id, val));
 	if (( (self.aux_matched == false ) && (forced.not)) ,{
 		if (( self.aux == val ),{
 			self.aux_matched = true;
@@ -247,7 +279,7 @@ m_setaux2: {
 
 	arg self,val,forced;
 
-	self.m_trace("setaux2 % % ".format(self.id, val));
+	Log(\instrument).debug("setaux2 % % ".format(self.id, val));
 	if (( (self.aux2_matched == false ) && (forced.not)) ,{
 		if (( self.aux2 == val ),{
 			self.aux2_matched = true;
@@ -275,7 +307,7 @@ m_toggle_mute: {
 // set instrument mute ( used by solo )
 m_set_mute: {
 	arg self,setting;
-	self.m_trace("set mute % % ".format(self.id, setting));
+	Log(\instrument).debug("set mute % % ".format(self.id, setting));
 	if (( setting ) ,{
 		self.mute=0.0;
 	},{
@@ -323,14 +355,14 @@ m_unset_aux2_match: {
 m_store_parameters:  {
 
 	arg self;
-	self.m_trace("Store parameters ");
+	Log(\instrument).debug("Store parameters ");
 	self.mappings.m_get_all().keysValuesDo {
 
 		arg k,v;
-		self.m_trace("Store parameters % = % ".format(v[\name],v[\lastval]));
+		Log(\instrument).debug("Store parameters % = % ".format(v[\name],v[\lastval]));
 		self.params.put(k,v[\lastval]);
 	};
-	self.m_trace("Store parameters done");
+	Log(\instrument).debug("Store parameters done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // reset matched status of all params sharing this controller
@@ -339,7 +371,7 @@ m_unmatch_group: {
 	arg self,mapping;
 	var group;
 
-	self.m_trace("m_unmatch_group");
+	Log(\instrument).debug("m_unmatch_group");
 	group=mapping[\group];
 	self.mappings.m_get_group(group).do {
 		arg v;
@@ -351,7 +383,7 @@ m_unmatch_group: {
 		});
 	};
 
-	self.m_trace("m_unmatch_group done");
+	Log(\instrument).debug("m_unmatch_group done");
 },
 //--------------------------------------------------------------------------------------------------------------------------
 // load a sound file
@@ -359,7 +391,7 @@ m_load_sound_file:{
 
 	arg self,filename;
 
-	self.m_trace("load_sound_file %".format(filename));
+	Log(\instrument).debug("load_sound_file %".format(filename));
 	self.soundfilename=filename;
 	self.soundFile=SoundFile.openRead(self.soundfilename);
 	if ((self.soundFile == nil), {
@@ -379,8 +411,8 @@ m_load_sound_file:{
 	});
 
 	// TODO gui object should hold and manage sound file views
-	self.m_trace("load_sound_file set view");
-	self.m_trace("load_sound_file set view");
+	Log(\instrument).debug("load_sound_file set view");
+	Log(\instrument).debug("load_sound_file set view");
 	self.soundFileView = SoundFileView.new(self.mygui.win, Rect(30, 160, 1300, 200))
 	.soundfile_(self.soundFile)
 	.read(0, self.soundFile.numFrames)
@@ -390,7 +422,7 @@ m_load_sound_file:{
 	.setSelectionColor(1, self.mygui.greyblue);
 	self.soundFileView.peakColor=self.mygui.blue;
 	self.soundFileView.rmsColor=self.mygui.lightblue;
-	self.m_trace("load_sound_file done");
+	Log(\instrument).debug("load_sound_file done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // replace a sound file
@@ -398,13 +430,13 @@ m_replace_soundfile: {
 
 	arg self,path;
 
-	self.m_trace("replace_soundfile");
+	Log(\instrument).debug("replace_soundfile");
 	self.m_load_sound_file(path);
 	self.grain.free;
 
 	self.grain=Synth(\grain, [ \out:self.outbus, \sendone: self.delaybus, \sendtwo: self.reverbbus,  \leftbuf:self.buf1, \rightbuf:self.buf2, \envbuf:self.envbuf, \id:self.id ]);
 	self.m_set_controller_defaults();
-	self.m_trace("replace_soundfile done");
+	Log(\instrument).debug("replace_soundfile done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // load instrument scene into current params
@@ -413,7 +445,7 @@ m_load_scene: {
 	arg self,scene;
 	var slot,mapping,params;
 
-	self.m_trace("f_load_scene slot %".format(scene));
+	Log(\instrument).debug("f_load_scene slot %".format(scene));
 	self.scene=scene;
 	slot=self.scene + ( self.bank * 8);
 	params=self.scenes.at(slot);
@@ -423,7 +455,7 @@ m_load_scene: {
 	});
 
 
-	self.m_trace("f_load_scene done");
+	Log(\instrument).debug("f_load_scene done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set synths for current params
@@ -432,7 +464,7 @@ m_set_synth: {
 	arg self;
 	var mapping;
 
-	self.m_trace("m_set_synth");
+	Log(\instrument).debug("m_set_synth");
 	self.params.keysValuesDo {
 		arg cont,val;
 
@@ -448,7 +480,7 @@ m_set_synth: {
 	};
 	NotificationCenter.notify(\multi,\load_scene,self);
 
-	self.m_trace("m_set_synth done");
+	Log(\instrument).debug("m_set_synth done");
 },
 //------------------------------------------------------------------------------------------------------------------------
 // store current params as instrument scene
@@ -457,13 +489,13 @@ m_save_scene: {
 	arg self,scene;
 	var slot;
 
-	self.m_trace("m_save_scene ");
+	Log(\instrument).debug("m_save_scene ");
 	self.multi.m_store_active_parameters();
 	self.scene=scene;
 	slot=self.scene;
 	self.scenes.put(slot,self.params.deepCopy);
 	NotificationCenter.notify(\multi,\save_scene,self);
-	self.m_trace("m_save_scene done");
+	Log(\instrument).debug("m_save_scene done");
 },
 //--------------------------------------------------------
 m_init_seq:{

@@ -12,27 +12,28 @@
 // NEXT MARKER   : next instrument
 // KNOBS/SLIDERS : synth controls
 // =====================================================================================================================
-var g_trace;
 
-var f_trace,f_dump,f_debug,f_import;
+
+var f_dump,f_import;
 var f_add_synthdefs;
 
 var g_midi;
 var f_midi_handler,f_set_general_actions;
 
 var g_disk,g_diskbuf,g_playing;
-var g_mappings,g_fx_mappings,g_fx2_mappings;
+var g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings,g_modulator;
 var f_toggle_record, f_reset, f_toggle_play_from_disk;
 var f_make_instrument,f_make_multi, f_make_gui;
 var f_toggle_sequence_scenes, f_set_sequence_bpm;
 var g_instrument,g_recording,g_default_soundfile;
-var g_gui;
+var g_gui,g_scale;
 
 
 //-------------------------------------------------------------------------------------------------------------------------
 // constants
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
+g_scale = [ 0, 5, 7 ];
 //-------------------------------------------------------------------------------------------------------------------------
 // return a function or event defined in an external file : crude import functionality!
 f_import= {
@@ -49,7 +50,6 @@ f_import= {
 //------------------------------------------------------------------------------------------------------------------------
 // Imports
 //------------------------------------------------------------------------------------------------------------------------
-
 // add sythdefs to server
 f_add_synthdefs=f_import.("lib/add_synthdefs.scd");
 // object to for MIDI input
@@ -59,6 +59,8 @@ g_mappings = f_import.("lib/mappings.scd");
 // define midi cc/fx param mappings
 g_fx_mappings = f_import.("lib/jpverb_mappings.scd");
 g_fx2_mappings = f_import.("lib/dubecho_mappings.scd");
+g_lfo_mappings = f_import.("lib/lfo_mappings.scd");
+g_modulator = f_import.("lib/modulator.scd");
 
 // instrument
 f_make_instrument=f_import.("lib/instrument.scd").value;
@@ -76,16 +78,7 @@ f_midi_handler= {
 	| p_val,p_num,p_chan,p_src |
 	g_midi.m_update(p_val,p_num,p_chan,p_src);
 };
-//-------------------------------------------------------------------------------------------------------------------------
-// debug utils
-f_trace={
-	arg txt;
-	(g_trace).if { txt.debug("Main"); };
-};
-f_debug={
-	arg txt;
-	txt.debug("Debug");
-};
+
 
 //-------------------------------------------------------------------------------------------------------------------------
 // instrument object dump
@@ -259,23 +252,42 @@ f_set_general_actions={
 			});
 
 		});
+		// 	// lfo mode
+		// if (( g_gui.m_get_mode() == 4 ), {
+		// 	var param,mapping;
+		// 	mapping=g_lfo_mappings.m_get(name);
+		// 	if (( mapping != nil ), {
+		// 		param=mapping[\name];
+		// 		if (( val == mapping[\lastval]),{
+		// 			mapping[\matched]=true;
+		// 		});
+		// 		if (( mapping[\matched] == true ), {
+		// 			mapping[\lastval]=val;
+		// 			if (( mapping[\name] != nil ), {
+		// 				//mapping.func(val,~multi.fx2);
+		// 			});
+		// 		});
+		// 		NotificationCenter.notify(\lfo,\cc_change,Array.with(param,val,mapping[\matched]));
+		// 	});
+
+		// });
 	});
 	NotificationCenter.register(\gui,\toggle_play,this,{
 		arg path;
-		f_trace.("gui toggle play event");
+		Log(\main).debug("gui toggle play event");
 		f_toggle_play_from_disk.(path);
 	});
 	NotificationCenter.register(\gui,\reset,this,{
-		f_trace.("gui reset event");
+		Log(\main).debug("gui reset event");
 		f_reset.();
 	});
 	NotificationCenter.register( \gui,\toggle_record,this,{
-		f_trace.("gui toggle rec event");
+		Log(\main).debug("gui toggle rec event");
 		f_toggle_record.();
 	});
 	NotificationCenter.register( \gui,\inst_sel,this,{
 		arg instno;
-		f_trace.("gui inst sel event");
+		Log(\main).debug("gui inst sel event");
 		if ((~multi.inst_count == instno ),{
 			~multi.m_new_instrument_clone();
 		});
@@ -283,12 +295,12 @@ f_set_general_actions={
 	});
 	NotificationCenter.register( \gui,\scene_sel,this,{
 		arg sceneno;
-		f_trace.("gui scene sel %".format(sceneno+1));
+		Log(\main).debug("gui scene sel %".format(sceneno+1));
 		~multi.m_active().m_load_scene(sceneno);
 	});
 	NotificationCenter.register( \gui,\scene_store,this,{
 		arg sceneno;
-		f_trace.("gui scene store %".format(sceneno+1));
+		Log(\main).debug("gui scene store %".format(sceneno+1));
 		~multi.m_active().m_save_scene(sceneno);
 	});
 	NotificationCenter.register( \gui,\gui_sel,this,{
@@ -309,6 +321,15 @@ f_set_general_actions={
 		inst=~multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_setpan(val,true);
+		});
+	});
+
+	NotificationCenter.register( \gui,\lpf_change,this,{
+		arg num,val;
+		var inst;
+		inst=~multi.m_get(num.asInteger);
+		if ((inst!=nil),{
+			inst.m_set_mix_lpf(val,true);
 		});
 	});
 
@@ -363,6 +384,7 @@ f_set_general_actions={
 	NotificationCenter.register(\gui,\fx2_change,this,{
 		arg name,val;
 		var param,mapping;
+
 		if (( g_gui.m_get_mode() == 3 ), {
 
 			mapping=g_fx2_mappings.m_getbyname(name);
@@ -378,6 +400,27 @@ f_set_general_actions={
 
 		});
 	});
+	NotificationCenter.register(\gui,\lfo_change,this,{
+		arg name,val;
+		var param,mapping;
+		Log(\main).debug("lfo change % %".format(name,val));
+		if (( g_gui.m_get_mode() == 4 ), {
+
+			mapping=g_lfo_mappings.m_getbyname(name);
+			Log(\main).debug("lfo change : mapping % ".format(mapping));
+			if (( mapping != nil ), {
+				param=mapping[\name];
+				Log(\main).debug("lfo change : modulator % ".format(g_modulator));
+				g_modulator.m_cc_change(param,val);
+				if (( mapping[\name] != nil ), {
+					//mapping.func(val,~multi.fx2);
+				});
+				NotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+			});
+
+		});
+	});
+
 };
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -396,15 +439,15 @@ f_toggle_play_from_disk = {
 	arg path;
 	var sf;
 	if ((g_playing),{
-		f_trace.("Stop playing");
+		Log(\main).debug("Stop playing");
 		g_diskbuf.free;
 		g_disk.free;
 		g_playing=false;
 	},{
-		f_trace.("Open % for playing ".format(path));
+		Log(\main).debug("Open % for playing ".format(path));
 		sf=SoundFile.openRead(path);
 		if ((sf.numChannels == 2),{
-			f_trace.("Start playing");
+			Log(\main).debug("Start playing");
 			g_diskbuf = Buffer.cueSoundFile(s,path,0,2);
 			g_disk=Synth(\disk, [ \out:~multi.mixbus, \bufnum:g_diskbuf ]);
 		},{
@@ -464,6 +507,9 @@ f_reset={
 // MAIN
 //-----------------------------------------------------------------------------------------------------------------------
 
+Log(\main).level = \info;
+[ \gui, \multi, \instrument, \midi, \modulator ].do { |x| Log(x).level = Log(\main).level; } ;
+
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 NotificationCenter.clear;
 Proto.strict = true;
@@ -473,27 +519,26 @@ MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
 
 g_recording = false;
-g_trace = true;
+
 
 f={
-	f_trace.("Init...");
+	Log(\main).debug("Init...");
 	f_set_general_actions.();
 	~multi=f_make_multi.();
 	g_instrument=f_make_instrument.();
 	g_gui=f_make_gui.();
-	g_gui.trace=g_trace;
-	~multi.trace=g_trace;
-	g_instrument.trace=g_trace;
-	g_midi.trace=g_trace;
 
 	f_add_synthdefs.();
 	g_mappings.m_init();
+	g_mappings.m_set_scale(g_scale);
 	g_fx_mappings.m_init();
 	g_fx2_mappings.m_init();
+	g_lfo_mappings.m_init();
+	g_modulator.m_init();
 	g_instrument.m_init(g_gui,g_mappings,~multi);
-	~multi.m_init(g_gui,g_mappings,g_instrument,f_trace);
-	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings);
-	f_trace.("Init complete");
+	~multi.m_init(g_gui,g_mappings,g_instrument);
+	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
+	Log(\main).debug("Init complete");
 
 	nil;
 };
@@ -502,7 +547,7 @@ AppClock.sched(1,f);
 t=TempoClock.new(16.0);
 
 {
-	f_trace.("Starting...");
+	Log(\main).debug("Starting...");
 	2.wait;
 	g_diskbuf = Buffer.alloc(s,2,2);
 	~multi.m_start_synths();
@@ -519,6 +564,7 @@ t=TempoClock.new(16.0);
 
 AppClock.sched(3,{
 	g_gui.m_update_gui_sequencer();
+	g_modulator.m_update();
 	0.05;
 });
 
@@ -545,6 +591,4 @@ OSCFunc({
 	}.defer;
 
 },"/level", s.addr);
-
-
 

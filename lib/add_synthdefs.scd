@@ -151,26 +151,32 @@
 
 	SynthDef(\out, {
 
-		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0|
+		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,lpfreq=20000|
 		var inp,nl,nr,bal;
-		var lev_imp,lev_delimp,lev_amp,lev_peak;
+		var lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
 		inp=In.ar(in,2)/2 ;
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
 		bal=Balance2.ar(nl,nr,pan);
+		lpf=LPF.ar(bal,lpfreq);
 		lev_imp = Impulse.kr(10);
 		lev_delimp = Delay1.kr(lev_imp);
 		lev_amp=Amplitude.kr(nl,attackTime: 0.5, releaseTime: 0.5);
 		lev_peak=K2A.ar(Peak.ar(nl, lev_delimp).lag(0, 3));
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
-		Out.ar(out,bal);
-		Out.ar(aux,vol*inp*auxlev);
-		Out.ar(aux2,vol*inp*aux2lev);
+		Out.ar(out,lpf);
+		Out.ar(aux,vol*lpf*auxlev);
+		Out.ar(aux2,vol*lpf*aux2lev);
 
 	}).add;
 
-
+	SynthDef(\lfo, {|out,rate=1,level=1|
+		
+		var lfo;
+		lfo=SinOsc.kr(freq:rate)*level;
+		Out.kr(out,lfo);
+	}).add;
 
 	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1 |
 
