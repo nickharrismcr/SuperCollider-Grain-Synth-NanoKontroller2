@@ -110,7 +110,7 @@ m_setcontrol: {
 					mapping.func(val,self);
 				});
 			});
-			NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
 		});
 	});
 },
@@ -132,7 +132,7 @@ m_setcontrol_gui: {
 			if (( mapping[\name] != nil ), {
 				mapping.func(val,self);
 			});
-			NotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
 		});
 	});
 },
@@ -153,7 +153,7 @@ m_add_lfo: {
 		if (( mapping[\name] != nil ), {
 			mapping.func(mod,self);
 		});
-		NotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
+		MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
 	});
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ m_set_controller_defaults: {
 			param=v[\name];
 			v.func(v[\init],self);
 			Log(\instrument).debug("Initialised % = % ".format(v[\name],v[\init]));
-			NotificationCenter.notify(\inst,\cc_change,Array.with(param,v[\init],false));
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,v[\init],false));
 		});
 	};
 },
@@ -221,7 +221,7 @@ m_setvol: {
 		self.vol = val;
 		self.out.set(\vol,self.vol.linlin(0,127,0.0,1.0 ));
 	});
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set instrument pan
@@ -239,7 +239,7 @@ m_setpan: {
 		self.pan = val;
 		self.out.set(\pan,self.pan.linlin(0,127,-1.0,1.0 ));
 	});
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -254,7 +254,7 @@ m_set_mix_lpf: {
 	self.lpfreq = val;
 	self.out.set(\lpfreq,self.lpfreq.linexp(0,127,10,20000));
  
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set instrument aux send
@@ -271,7 +271,7 @@ m_setaux: {
 		self.aux = val;
 		self.out.set(\auxlev,self.aux.linlin(0,127,0.0,1.0 ));
 	});
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set instrument aux2 send
@@ -288,7 +288,7 @@ m_setaux2: {
 		self.aux2 = val;
 		self.out.set(\aux2lev,self.aux2.linlin(0,127,0.0,1.0 ));
 	});
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // toggle instrument mute
@@ -301,7 +301,7 @@ m_toggle_mute: {
 	});
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-	NotificationCenter.notify(\multi,\changed_inst,self.id);
+	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set instrument mute ( used by solo )
@@ -315,7 +315,7 @@ m_set_mute: {
 	});
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-	NotificationCenter.notify(\multi,\changed_inst,self.id);
+	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------------------------
@@ -324,7 +324,7 @@ m_unset_vol_match: {
 
 	arg self;
 	self.vol_matched = false;
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // mixer inst pan match status
@@ -332,7 +332,7 @@ m_unset_pan_match: {
 
 	arg self;
 	self.pan_matched = false;
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // mixer inst aux match status
@@ -340,7 +340,7 @@ m_unset_aux_match: {
 
 	arg self;
 	self.aux_matched = false;
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // mixer inst aux2 match status
@@ -348,7 +348,7 @@ m_unset_aux2_match: {
 
 	arg self;
 	self.aux2_matched = false;
-	NotificationCenter.notify(\inst,\mixchange);
+	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // store all mapping parameters
@@ -378,7 +378,7 @@ m_unmatch_group: {
 		if ((v[\name] != nil ),{
 			if ((v[\order] != mapping[\order] ),{
 				v[\matched]=false;
-				NotificationCenter.notify(\inst,\cc_change,Array.with(v[\name],nil,false));
+				MyNotificationCenter.notify(\inst,\cc_change,Array.with(v[\name],nil,false));
 			});
 		});
 	};
@@ -474,11 +474,11 @@ m_set_synth: {
 			mapping.func(val,self);
 			mapping[\matched]=false;
 			if ( (self.id == ~multi.active),{
-				NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+				MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 			});
 		});
 	};
-	NotificationCenter.notify(\multi,\load_scene,self);
+	MyNotificationCenter.notify(\multi,\load_scene,self);
 
 	Log(\instrument).debug("m_set_synth done");
 },
@@ -494,7 +494,7 @@ m_save_scene: {
 	self.scene=scene;
 	slot=self.scene;
 	self.scenes.put(slot,self.params.deepCopy);
-	NotificationCenter.notify(\multi,\save_scene,self);
+	MyNotificationCenter.notify(\multi,\save_scene,self);
 	Log(\instrument).debug("m_save_scene done");
 },
 //--------------------------------------------------------

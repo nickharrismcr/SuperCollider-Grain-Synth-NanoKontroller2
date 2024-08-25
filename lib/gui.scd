@@ -81,7 +81,7 @@ m_init: {
 	self.paramsel.font = Font("Monaco",10);
 	self.paramsel.mouseDownAction={
 		arg  view,x,y,modifiers,buttonNumber,clickCount;
-		NotificationCenter.notify(\gui,\gui_sel,0);
+		MyNotificationCenter.notify(\gui,\gui_sel,0);
 	};
 
 	self.mixersel=StaticText.new(self.win,Rect(158,380,120,20)).background_(self.darkblue).stringColor_(Color.black).align_(\center);
@@ -89,7 +89,7 @@ m_init: {
 	self.mixersel.font = Font("Monaco",10);
 	self.mixersel.mouseDownAction={
 		arg  view,x,y,modifiers,buttonNumber,clickCount;
-		NotificationCenter.notify(\gui,\gui_sel,1);
+		MyNotificationCenter.notify(\gui,\gui_sel,1);
 	};
 
 	self.fxsel=StaticText.new(self.win,Rect(282,380,120,20)).background_(self.darkgreen).stringColor_(Color.black).align_(\center);
@@ -97,7 +97,7 @@ m_init: {
 	self.fxsel.font = Font("Monaco",10);
 	self.fxsel.mouseDownAction={
 		arg  view,x,y,modifiers,buttonNumber,clickCount;
-		NotificationCenter.notify(\gui,\gui_sel,2);
+		MyNotificationCenter.notify(\gui,\gui_sel,2);
 	};
 
 	self.fx2sel=StaticText.new(self.win,Rect(407,380,120,20)).background_(self.darkred).stringColor_(Color.black).align_(\center);
@@ -105,7 +105,7 @@ m_init: {
 	self.fx2sel.font = Font("Monaco",10);
 	self.fx2sel.mouseDownAction={
 		arg  view,x,y,modifiers,buttonNumber,clickCount;
-		NotificationCenter.notify(\gui,\gui_sel,3);
+		MyNotificationCenter.notify(\gui,\gui_sel,3);
 	};
 
 	self.lfosel=StaticText.new(self.win,Rect(532,380,120,20)).background_(self.darkorange).stringColor_(Color.black).align_(\center);
@@ -113,7 +113,7 @@ m_init: {
 	self.lfosel.font = Font("Monaco",10);
 	self.lfosel.mouseDownAction={
 		arg  view,x,y,modifiers,buttonNumber,clickCount;
-		NotificationCenter.notify(\gui,\gui_sel,4);
+		MyNotificationCenter.notify(\gui,\gui_sel,4);
 	};
 
 //------------------------------------------------------------------------------------------------------
@@ -396,7 +396,7 @@ m_init: {
 		l_item.mouseDownAction={
 			arg  view,x,y,modifiers,buttonNumber,clickCount,inst;
 			if (( buttonNumber == 0 ),{
-				NotificationCenter.notify(\gui,\inst_sel,i);
+				MyNotificationCenter.notify(\gui,\inst_sel,i);
 			});
 			if ((buttonNumber == 1 ),{
 				inst=self.multi.m_get(i);
@@ -443,10 +443,10 @@ m_init: {
 		l_item.mouseDownAction={
 			arg  view,x,y,modifiers,buttonNumber,clickCount;
 			if ((buttonNumber == 0 ), {
-				NotificationCenter.notify(\gui,\scene_sel,i);
+				MyNotificationCenter.notify(\gui,\scene_sel,i);
 			});
 			if ((buttonNumber == 1 ), {
-				NotificationCenter.notify(\gui,\scene_store,i);
+				MyNotificationCenter.notify(\gui,\scene_store,i);
 			});
 		};
 	});
@@ -496,7 +496,7 @@ m_init: {
 	l_bpm.normalColor = Color.white;
 	l_bpm.action={
 		arg  view;
-		NotificationCenter.notify(\gui,\bpm_change,view.value);
+		MyNotificationCenter.notify(\gui,\bpm_change,view.value);
 	};
 
 	self.seq_steps = NumberBox.new(self.win,Rect(1120,380,40,20));
@@ -577,7 +577,7 @@ m_init: {
 		|view|
 		if ((self.playing.not), {
 			FileDialog.new({ |paths|
-				NotificationCenter.notify(\gui,\toggle_play,paths[0]);
+				MyNotificationCenter.notify(\gui,\toggle_play,paths[0]);
 			},
 			nil,
 			0,
@@ -585,7 +585,7 @@ m_init: {
 			);
 			self.playing=true;
 		},{
-			NotificationCenter.notify(\gui,\toggle_play,"");
+			MyNotificationCenter.notify(\gui,\toggle_play,"");
 			self.playing=false;
 		});
 	};
@@ -655,7 +655,7 @@ m_init: {
 	l_record_button.font = Font("Monaco",10);
 	l_record_button.action={
 		|view|
-		NotificationCenter.notify(\gui,\toggle_record);
+		MyNotificationCenter.notify(\gui,\toggle_record);
 	};
 
 	l_reset_button=Button.new(self.win,Rect(630,760,70,20));
@@ -663,55 +663,55 @@ m_init: {
 	l_reset_button.font = Font("Monaco",10);
 	l_reset_button.action={
 		|view|
-		NotificationCenter.notify(\gui,\reset);
+		MyNotificationCenter.notify(\gui,\reset);
 	};
 
 	self.win.front;
 
-	NotificationCenter.register(\inst,\cc_change,self.win, {
+	MyNotificationCenter.register(\inst,\cc_change,self.win, {
 		arg  name,val,matched;
 	
 		self.m_update_param_gui("inst",self.params,name,val,matched);
 	});
 
-	NotificationCenter.register(\fx,\cc_change,self.win, {
+	MyNotificationCenter.register(\fx,\cc_change,self.win, {
 		arg  name,val,matched;
 		self.m_update_param_gui("fx",self.fxparams,name,val,matched);
 	});
 
-	NotificationCenter.register(\fx2,\cc_change,self.win, {
+	MyNotificationCenter.register(\fx2,\cc_change,self.win, {
 		arg  name,val,matched;
 		self.m_update_param_gui("fx2",self.fx2params,name,val,matched);
 	});
 
-	NotificationCenter.register(\lfos,\cc_change,self.win, {
+	MyNotificationCenter.register(\lfos,\cc_change,self.win, {
 		arg  name,val,matched;
 		self.m_update_param_gui("lfo",self.lfoparams,name,val,matched);
 	});
 
-	NotificationCenter.register( \multi, \changed_inst, self.win, {
+	MyNotificationCenter.register( \multi, \changed_inst, self.win, {
 		arg  id;
 		self.m_changed_inst();
 
 	});
 
-	NotificationCenter.register( \multi, \save_scene, self.win, {
+	MyNotificationCenter.register( \multi, \save_scene, self.win, {
 		arg  inst;
 		self.m_update_gui_scene_items(inst);
 	});
 
-	NotificationCenter.register( \multi, \load_scene, self.win, {
+	MyNotificationCenter.register( \multi, \load_scene, self.win, {
 		arg  inst;
 		var active=self.multi.m_active();
 		self.m_update_gui_scene_items(active);
 	});
 
-	NotificationCenter.register( \multi, \grain_window, self.win, {
+	MyNotificationCenter.register( \multi, \grain_window, self.win, {
 		arg  inst;
 		self.m_update_gui_grain_window(inst);
 	});
 
-	NotificationCenter.register( \inst, \mixchange, self.win, {
+	MyNotificationCenter.register( \inst, \mixchange, self.win, {
 		self.m_update_mixer();
 	});
 
@@ -1130,7 +1130,7 @@ m_hbar_proto: {
 				var ccval;
 				if (( (x >= 0) && (x <= self.view.bounds.width) && (y >= 0) && (y <= self.view.bounds.height) ), {
 					ccval=x.linlin(0,self.view.bounds.width,0,127).floor;
-					NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,ccval));
+					MyNotificationCenter.notify(\gui,self.event,Array.with(self.ccname,ccval));
 					Log(\gui).debug("bar move % % %".format(self.ccname,ccval,self.event));
 				});
 			};
@@ -1172,7 +1172,7 @@ m_menu_proto: {
 			self.view.stringColor = Color.white;
 			self.view.action={
 				arg  view;
-				NotificationCenter.notify(\gui,self.event,Array.with(self.ccname,view.item));
+				MyNotificationCenter.notify(\gui,self.event,Array.with(self.ccname,view.item));
 			};
 		},
 		updateit: {

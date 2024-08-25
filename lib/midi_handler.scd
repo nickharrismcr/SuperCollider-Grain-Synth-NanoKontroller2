@@ -25,7 +25,7 @@
 		if ((self.shift2 == true ), { name = "SHIFT_2+"++name; });
 		if ((self.shift3 == true ), { name = "SHIFT_3+"++name; });
 
-		NotificationCenter.notify(\midi,\midi_in,Array.with(name,p_val));
+		MyNotificationCenter.notify(\midi,\midi_in,Array.with(name,p_val));
 		Log(\midi,"% : %".format(name,p_val));
 	};
 );

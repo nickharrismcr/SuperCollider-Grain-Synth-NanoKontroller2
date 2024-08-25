@@ -28,8 +28,8 @@ m_init: {
 		inst.rev.free;
 		inst.del.free;
 		inst.out.free;
-		NotificationCenter.unregister(\gui, \control_change, inst);
-		NotificationCenter.unregister( \midi, \midi_in, inst);
+		MyNotificationCenter.unregister(\gui, \control_change, inst);
+		MyNotificationCenter.unregister( \midi, \midi_in, inst);
 	};
 	self.list.free;
 	self.list=Array.new(8);
@@ -96,16 +96,16 @@ m_new_instrument: {
 		self.m_store_active_parameters();
 
 		// wire MIDI cc change to instrument control change
-		NotificationCenter.register( \midi, \midi_in, new_inst, {
+		MyNotificationCenter.register( \midi, \midi_in, new_inst, {
 			| name,val|
 			new_inst.m_setcontrol(name,val);
 		});
-		NotificationCenter.register( \gui, \control_change, new_inst, {
+		MyNotificationCenter.register( \gui, \control_change, new_inst, {
 			| name,val|
 			new_inst.m_setcontrol_gui(name,val);
 		});
-		NotificationCenter.notify(\multi,\changed_inst,self.active);
-		NotificationCenter.notify( \inst, \mixchange,nil);
+		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
+		MyNotificationCenter.notify( \inst, \mixchange,nil);
 		Log(\multi).debug("new_instrument done");
 	}.defer;
 },
@@ -144,7 +144,7 @@ m_set_instrument: {
 		self.m_set_active(inst_no);
 		self.m_load_active_parameters();
 		self.m_update_gui_grain_display();
-		NotificationCenter.notify(\multi,\changed_inst,self.active);
+		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 	});
 },
 m_prev_instrument: {
@@ -282,7 +282,7 @@ m_load_active_parameters: {
 		if ((mapping[\name]!=nil),{
 			mapping[\lastval]=v;
 			mapping[\matched]=false;
-			NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 		});
 	};
 	Log(\multi).debug("Load active parameters done");
@@ -304,7 +304,7 @@ m_randomize_active: {
 			mapping.func(val,inst);
 			mapping[\lastval]=val;
 			mapping[\matched]=false;
-			NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 		});
 	};
 },
@@ -372,7 +372,7 @@ m_load_patch: {
 			self.m_new_instrument(filename);
 			inst=self.m_active();
 			inst.scenes=Array.fill(16,nil);
-			NotificationCenter.notify(\multi,\changed_inst,self.active);
+			MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 		});
 		if (( line[0]=="+"),{
 			cont=line[2];
@@ -387,7 +387,7 @@ m_load_patch: {
 				mapping[\lastval]=val;
 				mapping.func(val,inst);
 				mapping[\matched]=false;
-				NotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+				MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 			};
 		});
 		if (( line[0]=="="),{
@@ -398,7 +398,7 @@ m_load_patch: {
 				inst.scenes[scene] = Dictionary.new();
 			});
 			inst.scenes[scene].put(cont,val);
-			NotificationCenter.notify(\multi,\load_scene,inst);
+			MyNotificationCenter.notify(\multi,\load_scene,inst);
 		});
 		if (( line[0]=="!"),{
 			row=line[2].asInteger;

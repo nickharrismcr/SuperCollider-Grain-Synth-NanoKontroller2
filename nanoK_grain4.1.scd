@@ -103,7 +103,7 @@ f_dump={
 f_set_general_actions={
 
 	// register to handle various buttons to add/select instruments etc
-	NotificationCenter.register( \midi, \midi_in, this, {
+	MyNotificationCenter.register( \midi, \midi_in, this, {
 		arg name,val,num,inst;
 
 		// prev/next/new instrument
@@ -229,7 +229,7 @@ f_set_general_actions={
 						});
 					});
 				});
-				NotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
+				MyNotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
@@ -248,7 +248,7 @@ f_set_general_actions={
 						mapping.func(val,~multi.fx2);
 					});
 				});
-				NotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
+				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
@@ -267,25 +267,25 @@ f_set_general_actions={
 		// 				//mapping.func(val,~multi.fx2);
 		// 			});
 		// 		});
-		// 		NotificationCenter.notify(\lfo,\cc_change,Array.with(param,val,mapping[\matched]));
+		// 		MyNotificationCenter.notify(\lfo,\cc_change,Array.with(param,val,mapping[\matched]));
 		// 	});
 
 		// });
 	});
-	NotificationCenter.register(\gui,\toggle_play,this,{
+	MyNotificationCenter.register(\gui,\toggle_play,this,{
 		arg path;
 		Log(\main).debug("gui toggle play event");
 		f_toggle_play_from_disk.(path);
 	});
-	NotificationCenter.register(\gui,\reset,this,{
+	MyNotificationCenter.register(\gui,\reset,this,{
 		Log(\main).debug("gui reset event");
 		f_reset.();
 	});
-	NotificationCenter.register( \gui,\toggle_record,this,{
+	MyNotificationCenter.register( \gui,\toggle_record,this,{
 		Log(\main).debug("gui toggle rec event");
 		f_toggle_record.();
 	});
-	NotificationCenter.register( \gui,\inst_sel,this,{
+	MyNotificationCenter.register( \gui,\inst_sel,this,{
 		arg instno;
 		Log(\main).debug("gui inst sel event");
 		if ((~multi.inst_count == instno ),{
@@ -293,21 +293,21 @@ f_set_general_actions={
 		});
 		~multi.m_set_instrument(instno);
 	});
-	NotificationCenter.register( \gui,\scene_sel,this,{
+	MyNotificationCenter.register( \gui,\scene_sel,this,{
 		arg sceneno;
 		Log(\main).debug("gui scene sel %".format(sceneno+1));
 		~multi.m_active().m_load_scene(sceneno);
 	});
-	NotificationCenter.register( \gui,\scene_store,this,{
+	MyNotificationCenter.register( \gui,\scene_store,this,{
 		arg sceneno;
 		Log(\main).debug("gui scene store %".format(sceneno+1));
 		~multi.m_active().m_save_scene(sceneno);
 	});
-	NotificationCenter.register( \gui,\gui_sel,this,{
+	MyNotificationCenter.register( \gui,\gui_sel,this,{
 		arg mode;
 		g_gui.m_set_mode(mode);
 	});
-	NotificationCenter.register( \gui,\level_change,this,{
+	MyNotificationCenter.register( \gui,\level_change,this,{
 		arg num,val;
 		var inst;
 		inst=~multi.m_get(num.asInteger);
@@ -315,7 +315,7 @@ f_set_general_actions={
 			inst.m_setvol(val,true);
 		});
 	});
-	NotificationCenter.register( \gui,\pan_change,this,{
+	MyNotificationCenter.register( \gui,\pan_change,this,{
 		arg num,val;
 		var inst;
 		inst=~multi.m_get(num.asInteger);
@@ -324,7 +324,7 @@ f_set_general_actions={
 		});
 	});
 
-	NotificationCenter.register( \gui,\lpf_change,this,{
+	MyNotificationCenter.register( \gui,\lpf_change,this,{
 		arg num,val;
 		var inst;
 		inst=~multi.m_get(num.asInteger);
@@ -333,7 +333,7 @@ f_set_general_actions={
 		});
 	});
 
-	NotificationCenter.register( \gui,\aux_change,this,{
+	MyNotificationCenter.register( \gui,\aux_change,this,{
 		arg num,val;
 		var inst;
 		inst=~multi.m_get(num.asInteger);
@@ -341,7 +341,7 @@ f_set_general_actions={
 			inst.m_setaux(val,true);
 		});
 	});
-	NotificationCenter.register( \gui,\aux2_change,this,{
+	MyNotificationCenter.register( \gui,\aux2_change,this,{
 		arg num,val;
 		var inst;
 		inst=~multi.m_get(num.asInteger);
@@ -350,16 +350,16 @@ f_set_general_actions={
 		});
 	});
 
-	NotificationCenter.register( \gui,\bpm_change,this,{
+	MyNotificationCenter.register( \gui,\bpm_change,this,{
 		arg bpm;
 		f_set_sequence_bpm.(bpm);
 	});
 
-	NotificationCenter.register(\main,\sequence_scenes,this,{
+	MyNotificationCenter.register(\main,\sequence_scenes,this,{
 		f_toggle_sequence_scenes.();
 	});
 
-	NotificationCenter.register(\gui,\fx_change,this,{
+	MyNotificationCenter.register(\gui,\fx_change,this,{
 		arg name,val;
 		var param,mapping;
 		if (( g_gui.m_get_mode() == 2 ), {
@@ -376,12 +376,12 @@ f_set_general_actions={
 						mapping.func(val,~multi.fx);
 					});
 				});
-				NotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
+				MyNotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
 	});
-	NotificationCenter.register(\gui,\fx2_change,this,{
+	MyNotificationCenter.register(\gui,\fx2_change,this,{
 		arg name,val;
 		var param,mapping;
 
@@ -395,12 +395,12 @@ f_set_general_actions={
 				if (( mapping[\name] != nil ), {
 					mapping.func(val,~multi.fx2);
 				});
-				NotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
+				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
 	});
-	NotificationCenter.register(\gui,\lfo_change,this,{
+	MyNotificationCenter.register(\gui,\lfo_change,this,{
 		arg name,val;
 		var param,mapping;
 		Log(\main).debug("lfo change % %".format(name,val));
@@ -415,7 +415,7 @@ f_set_general_actions={
 				if (( mapping[\name] != nil ), {
 					//mapping.func(val,~multi.fx2);
 				});
-				NotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+				MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
@@ -492,7 +492,7 @@ f_reset={
 	~multi.m_init(g_gui,g_mappings,g_instrument);
 	~multi.m_new_instrument(g_default_soundfile);
 	g_mappings.m_clear_all_matches();
-	NotificationCenter.notify(\multi,\changed_inst,~multi.active);
+	MyNotificationCenter.notify(\multi,\changed_inst,~multi.active);
 	8.do { |id| g_gui.m_update_levels(id,0,0); };
 };
 
@@ -507,11 +507,11 @@ f_reset={
 // MAIN
 //-----------------------------------------------------------------------------------------------------------------------
 
-Log(\main).level = \info;
-[ \gui, \multi, \instrument, \midi, \modulator ].do { |x| Log(x).level = Log(\main).level; } ;
+Log(\main).level = \debug;
+[ \gui, \multi, \instrument, \midi, \modulator, \notification ].do { |x| Log(x).level = Log(\main).level; } ;
 
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
-NotificationCenter.clear;
+MyNotificationCenter.clear;
 Proto.strict = true;
 
 MIDIClient.init;
@@ -539,7 +539,6 @@ f={
 	~multi.m_init(g_gui,g_mappings,g_instrument);
 	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
 	Log(\main).debug("Init complete");
-
 	nil;
 };
 AppClock.sched(1,f);
@@ -553,7 +552,7 @@ t=TempoClock.new(16.0);
 	~multi.m_start_synths();
 	g_playing=false;
 	~multi.m_new_instrument(g_default_soundfile);
-	NotificationCenter.notify( \inst, \mixchange,nil);
+	MyNotificationCenter.notify( \inst, \mixchange,nil);
 	t.sched(0,{
 		~multi.m_tick_seqs();
 		1.0;

@@ -165,7 +165,7 @@ m_init: {
 				|self,val,inst|
 				inst.sample_pos=val.linlin(0,127,0,1 );
 				inst.grain.set(\pos,inst.sample_pos+inst.sample_pos_fine);
-				NotificationCenter.notify(\multi, \grain_window, inst);
+				MyNotificationCenter.notify(\multi, \grain_window, inst);
 			},
 
 			randomizable:true
@@ -183,7 +183,7 @@ m_init: {
 				|self,val,inst|
 				inst.sample_pos_fine=val.linlin(0,127,-0.02,0.02 );
 				inst.grain.set(\pos,inst.sample_pos+inst.sample_pos_fine);
-				NotificationCenter.notify(\multi, \grain_window, inst);
+				MyNotificationCenter.notify(\multi, \grain_window, inst);
 			},
 			randomizable:true
 	));
@@ -554,7 +554,7 @@ m_init: {
 				|self,val,inst|
 				inst.scan_width=val.linlin(0,127,0,1 );
 				inst.grain.set(\scanwidth,inst.scan_width);
-				NotificationCenter.notify(\multi, \grain_window, inst);
+				MyNotificationCenter.notify(\multi, \grain_window, inst);
 
 			},
 			randomizable:true
