@@ -175,10 +175,10 @@
 		
 		var sin,rampup,rampdn,rand,snh,sel;
 		sin=SinOsc.kr(freq:rate)*level;
-		rampup=VarSaw.kr(freq:rate,iphase:0,width:1);
-		rampdn=VarSaw.kr(freq:rate,iphase:0,width:0);
-		rand=LFNoise2.kr(freq:rate*5);
-		snh=LFNoise0.kr(freq:rate*5);
+		rampup=VarSaw.kr(freq:rate,iphase:0,width:1)*level;
+		rampdn=VarSaw.kr(freq:rate,iphase:0,width:0)*level;
+		rand=LFNoise2.kr(freq:rate*5)*level;
+		snh=LFNoise0.kr(freq:rate*5)*level;
 		sel=Select.kr(select,[sin,rampup,rampdn,rand,snh]);
 		Out.kr(out,Lag.kr(sel));
 	}).add;
