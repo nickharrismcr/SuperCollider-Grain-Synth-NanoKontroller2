@@ -153,7 +153,9 @@ m_add_lfo: {
 		if (( mapping[\name] != nil ), {
 			mapping.func(mod,self);
 		});
-		MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
+		if ( self.active ) {
+			 	MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
+		};
 	});
 },
 //------------------------------------------------------------------------------------------------------------------------
