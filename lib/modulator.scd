@@ -37,7 +37,8 @@
     },
     m_set_target_inst:{
         |self,index,target_inst|
-        self.lfos[index].target_inst=target_inst;
+        Log(\modulator).debug("Target inst [%] [%]".format(index,target_inst));
+        self.lfos[index].target_inst=target_inst-1;
     },
     m_set_target_param:{
         
@@ -59,7 +60,7 @@
             |lfo|
             var inst;
             var val=lfo.lfo_bus.getSynchronous();
-              
+            Log(\modulator).debug("lfo % % %".format(lfo.target_inst,lfo.target_param,lfo.wave));   
             if ( lfo.target_param != "" ){
                 inst=~multi.m_get(lfo.target_inst);
                 if (inst!=nil) {
