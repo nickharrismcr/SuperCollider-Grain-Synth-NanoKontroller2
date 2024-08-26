@@ -22,18 +22,23 @@ var f_midi_handler,f_set_general_actions;
 
 var g_disk,g_diskbuf,g_playing;
 var g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings,g_modulator;
-var f_toggle_record, f_reset, f_toggle_play_from_disk;
+var f_toggle_record, f_reset, f_toggle_play_from_disk,f_set_log_to_file;
 var f_make_instrument,f_make_multi, f_make_gui;
 var f_toggle_sequence_scenes, f_set_sequence_bpm;
 var g_instrument,g_recording,g_default_soundfile;
-var g_gui,g_scale;
+var g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 
 
 //-------------------------------------------------------------------------------------------------------------------------
 // constants
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
-g_scale = [ 0, 5, 7 ];
+g_scale = [ 0, 4, 7, 11 ];
+g_logs = [ \gui, \multi, \instrument, \midi, \modulator, \notification ];
+g_log_level = \info;
+g_log_to_file = false;
+g_log_file = "C:/Users/User/Documents/SuperCollider/SC/nanok_grain4.1/SuperCollider-Grain-Synth-NanoKontroller2/debug.txt";
+
 //-------------------------------------------------------------------------------------------------------------------------
 // return a function or event defined in an external file : crude import functionality!
 f_import= {
@@ -45,12 +50,27 @@ f_import= {
 	this.compileFile(path++"/"++script).();
 };
 //------------------------------------------------------------------------------------------------------------------------
+f_set_log_to_file = {
+	if (g_log_to_file) {
+		g_logs.do {
+			|log|
+			Log(log).actions.clear;
+			Log(log).actions.add {
+				|item,parent| 
+				File.use(g_log_file,"a",{
+					|file|
+					file.putString("[%] % \n".format(parent.name.asString.toUpper,item.string));
+				});
+			};
+		};
+	};
+};
+//------------------------------------------------------------------------------------------------------------------------
 f_log_level = { 
 	arg level;
 	Log(\main).level = level;
-	[ \gui, \multi, \instrument, \midi, \modulator, \notification ].do { |x| Log(x).level = Log(\main).level; } ;
+	g_logs.do { |x| Log(x).level = Log(\main).level; } ;
 };
-//------------------------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------------------------
 //------------------------------------------------------------------------------------------------------------------------
 // Imports
@@ -517,7 +537,8 @@ CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 MyNotificationCenter.clear;
 // Events will throw on unknown method calls
 Event.strict = true;
-f_log_level.(\debug);
+f_log_level.(g_log_level);
+f_set_log_to_file.();
 MIDIClient.init;
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
@@ -526,7 +547,7 @@ g_recording = false;
 
 
 f={
-	Log(\main).debug("Init...");
+	Log(\main).info("Init...");
 	f_set_general_actions.();
 	~multi=f_make_multi.();
 	g_instrument=f_make_instrument.();
@@ -541,8 +562,7 @@ f={
 	g_instrument.m_init(g_gui,g_mappings,~multi);
 	~multi.m_init(g_gui,g_mappings,g_instrument);
 	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
-	Log(\main).debug("Init complete");
-	f_log_level.(\info);
+	Log(\main).info("Init complete");
 	nil;
 };
 AppClock.sched(1,f);
@@ -559,6 +579,7 @@ t=TempoClock.new(16.0);
 	g_playing=false;
 	~multi.m_new_instrument(g_default_soundfile);
 	MyNotificationCenter.notify( \inst, \mixchange,nil);
+	//f_log_level.(\info);
 	t.sched(0,{
 		~multi.m_tick_seqs();
 		1.0;
