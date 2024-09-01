@@ -1,0 +1,1 @@
+find 2>/dev/null | xargs grep -n $1 2>/dev/null

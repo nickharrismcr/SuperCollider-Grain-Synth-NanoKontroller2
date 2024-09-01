@@ -1,0 +1,141 @@
+{
+    |gui|
+
+    var l_randomize_button, l_load_patch_button, l_save_patch_button;
+	var l_record_button, l_load_file_button, l_reset_button;
+	var l_play_from_disk_button;
+	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label;
+
+// main functions
+
+	l_play_from_disk_button=Button.new(gui.win,Rect(30,760,70,20));
+	l_play_from_disk_button.states_([[ "Play", gui.orange, Color.black ], [ "Stop", Color.black, gui.orange ]]);
+	l_play_from_disk_button.font = Font("Monaco",10);
+	l_play_from_disk_button.action={
+		|view|
+		if ((gui.playing.not), {
+			FileDialog.new({ |paths|
+				MyNotificationCenter.notify(\gui,\toggle_play,paths[0]);
+			},
+			nil,
+			0,
+			0
+			);
+			gui.playing=true;
+		},{
+			MyNotificationCenter.notify(\gui,\toggle_play,"");
+			gui.playing=false;
+		});
+	};
+
+	l_randomize_button=Button.new(gui.win,Rect(130,760,70,20));
+	l_randomize_button.font = Font("Monaco",10);
+	l_randomize_button.states_([[ "Random", Color.cyan, Color.black ]]);
+	l_randomize_button.action={
+		|view|
+		gui.multi.m_randomize_active();
+	};
+
+
+	l_save_patch_button=Button.new(gui.win,Rect(230,760,70,20));
+	l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
+	l_save_patch_button.font = Font("Monaco",10);
+	l_save_patch_button.action={
+		|view|
+		FileDialog.new({ |paths|
+			gui.multi.m_save_patch(paths[0]);
+		},
+		nil,
+		0,
+		1,
+		false,
+		"C:\Users\nick\Documents\SC"
+		);
+	};
+
+
+
+	l_load_patch_button=Button.new(gui.win,Rect(330,760,70,20));
+	l_load_patch_button.states_([[ "Load", Color.blue, Color.black]]);
+	l_load_patch_button.font = Font("Monaco",10);
+	l_load_patch_button.action={
+		|view|
+		FileDialog.new({ |paths|
+			gui.multi.m_load_patch(paths[0]);
+		},
+		nil,
+		0,
+		0,
+		false,
+		"C:\Users\nick\Documents\SC"
+		);
+	};
+
+	l_load_file_button=Button.new(gui.win,Rect(430,760,70,20));
+	l_load_file_button.states_([[ "New Sample", Color.yellow, Color.black ]]);
+	l_load_file_button.font = Font("Monaco",10);
+	l_load_file_button.action={
+		|view|
+		FileDialog.new({ |paths|
+            var l_inst;
+			l_inst=gui.multi.m_active();
+			l_inst.m_replace_soundfile(paths[0]);
+		},
+		nil,
+		0,
+		0
+		);
+	};
+
+
+
+	l_record_button=Button.new(gui.win,Rect(530,760,70,20));
+	l_record_button.states_([[ "Record", Color.white, Color.black ], [ "Stop", Color.black, Color.red ]]);
+	l_record_button.font = Font("Monaco",10);
+	l_record_button.action={
+		|view|
+		MyNotificationCenter.notify(\gui,\toggle_record);
+	};
+
+	l_reset_button=Button.new(gui.win,Rect(630,760,70,20));
+	l_reset_button.states_([[ "Reset", Color.magenta, Color.black ]]);
+	l_reset_button.font = Font("Monaco",10);
+	l_reset_button.action={
+		|view|
+		MyNotificationCenter.notify(\gui,\reset);
+	};
+
+	l_bpm_label = StaticText.new(gui.win,Rect(1070,0,30,20));
+	l_bpm_label.background = Color.black;
+	l_bpm_label.stringColor = Color.white;
+	l_bpm_label.string = "BPM";
+
+	l_bpm = NumberBox.new(gui.win,Rect(1120,0,40,20));
+	l_bpm.step_(1);
+	l_bpm.value_(60.0);
+	l_bpm.background = gui.darkblue;
+	l_bpm.normalColor = Color.white;
+	l_bpm.action={
+		|   view | 
+		MyNotificationCenter.notify(\gui,\bpm_change,view.value);
+	};
+
+	l_ramp_time_label = StaticText.new(gui.win,Rect(860,0,90,20));
+	l_ramp_time_label.background = Color.black;
+	l_ramp_time_label.stringColor = Color.white;
+	l_ramp_time_label.string = "Mute Ramp Time";
+
+	l_ramp_time = NumberBox.new(gui.win,Rect(950,0,40,20));
+	l_ramp_time.step_(1);
+	l_ramp_time.scroll_step_(1);
+	l_ramp_time.value_(1);
+	l_ramp_time.clipLo_(0);
+	l_ramp_time.clipHi_(20);
+	l_ramp_time.background = gui.darkblue;
+	l_ramp_time.normalColor = Color.white;
+	l_ramp_time.action={
+		|   view | 
+		MyNotificationCenter.notify(\gui,\mute_ramp_time_change,view.value);
+	};
+
+};
