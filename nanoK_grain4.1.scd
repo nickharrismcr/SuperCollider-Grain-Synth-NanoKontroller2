@@ -1,3 +1,5 @@
+// TODO
+// debug rand lfo looking like sine
 // =====================================================================================================================
 // GRAIN SYNTH FOR NANOKONTROL 2
 // =====================================================================================================================
@@ -14,26 +16,26 @@
 // =====================================================================================================================
 
 
-var f_dump,f_import, f_log_level;
+var f_dump,f_log_level;
 var f_add_synthdefs;
 
 var g_midi;
 var f_midi_handler,f_set_general_actions;
 
 var g_disk,g_diskbuf,g_playing;
-var g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings,g_modulator;
+var g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings;
 var f_toggle_record, f_reset, f_toggle_play_from_disk,f_set_log_to_file;
 var f_make_instrument,f_make_multi, f_make_gui;
 var f_toggle_sequence_scenes, f_set_sequence_bpm;
 var g_instrument,g_recording,g_default_soundfile;
-var g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
+var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 
 
 //-------------------------------------------------------------------------------------------------------------------------
 // constants
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
-g_scale = [ 0, 4, 7, 11 ];
+g_scale = [ 0, 5, 7 ];
 g_logs = [ \gui, \multi, \instrument, \midi, \modulator, \notification ];
 g_log_level = \info;
 g_log_to_file = false;
@@ -41,14 +43,16 @@ g_log_file = "C:/Users/User/Documents/SuperCollider/SC/nanok_grain4.1/SuperColli
 
 //-------------------------------------------------------------------------------------------------------------------------
 // return a function or event defined in an external file : crude import functionality!
-f_import= {
-	arg script;
+Library.put(\path,thisProcess.nowExecutingPath.dirname);
+
+Library.put(\import, {
+	|  script |
 	var path,func;
 
-	path=thisProcess.nowExecutingPath.dirname;
+	path=Library.at(\path);
 	script.debug("Import");
 	this.compileFile(path++"/"++script).();
-};
+});
 //------------------------------------------------------------------------------------------------------------------------
 f_set_log_to_file = {
 	if (g_log_to_file) {
@@ -56,7 +60,7 @@ f_set_log_to_file = {
 			|log|
 			Log(log).actions.clear;
 			Log(log).actions.add {
-				|item,parent| 
+				|item,parent|
 				File.use(g_log_file,"a",{
 					|file|
 					file.putString("[%] % \n".format(parent.name.asString.toUpper,item.string));
@@ -66,8 +70,8 @@ f_set_log_to_file = {
 	};
 };
 //------------------------------------------------------------------------------------------------------------------------
-f_log_level = { 
-	arg level;
+f_log_level = {
+	|  level |
 	Log(\main).level = level;
 	g_logs.do { |x| Log(x).level = Log(\main).level; } ;
 };
@@ -76,23 +80,20 @@ f_log_level = {
 // Imports
 //------------------------------------------------------------------------------------------------------------------------
 // add sythdefs to server
-f_add_synthdefs=f_import.("lib/add_synthdefs.scd");
+f_add_synthdefs=Library.at(\import).("lib/add_synthdefs.scd");
 // object to for MIDI input
-g_midi=f_import.("lib/midi_handler.scd");
-// define midi cc/synth param mappings
-g_mappings = f_import.("lib/mappings.scd");
-// define midi cc/fx param mappings
-g_fx_mappings = f_import.("lib/jpverb_mappings.scd");
-g_fx2_mappings = f_import.("lib/dubecho_mappings.scd");
-g_lfo_mappings = f_import.("lib/lfo_mappings.scd");
-g_modulator = f_import.("lib/modulator.scd");
-
+g_midi=Library.at(\import).("lib/midi_handler.scd");
+// define midi cc param mappings
+g_mappings = Library.at(\import).("lib/mappings/inst_mappings.scd");
+g_fx_mappings = Library.at(\import).("lib/mappings/jpverb_mappings.scd");
+g_fx2_mappings = Library.at(\import).("lib/mappings/dubecho_mappings.scd");
+g_lfo_mappings = Library.at(\import).("lib/mappings/lfo_mappings.scd");
 // instrument
-f_make_instrument=f_import.("lib/instrument.scd").value;
+f_make_instrument=Library.at(\import).("lib/instrument.scd").value;
 // collection of instruments
-f_make_multi=f_import.("lib/multi.scd").value;
+f_make_multi=Library.at(\import).("lib/multi.scd").value;
 // gui
-f_make_gui=f_import.("lib/gui.scd");
+f_make_gui=Library.at(\import).("lib/gui.scd");
 
 //-------------------------------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------------------------------
@@ -101,7 +102,7 @@ f_make_gui=f_import.("lib/gui.scd");
 f_midi_handler= {
 
 	| p_val,p_num,p_chan,p_src |
-	g_midi.m_update(p_val,p_num,p_chan,p_src);
+	//g_midi.m_update(p_val,p_num,p_chan,p_src);
 };
 
 
@@ -109,7 +110,7 @@ f_midi_handler= {
 // instrument object dump
 f_dump={
 
-	arg inst;
+	|  inst |
 
 	if (( inst == nil ),
 		{ "inst dump is nil".postln; },
@@ -129,12 +130,12 @@ f_set_general_actions={
 
 	// register to handle various buttons to add/select instruments etc
 	MyNotificationCenter.register( \midi, \midi_in, this, {
-		arg name,val,num,inst;
+		|  name,val,num,inst |
 
 		// prev/next/new instrument
-		if (( name == "PREV_MARK" && val == 127 ), { ~multi.m_prev_instrument(); });
-		if (( name == "NEXT_MARK" && val == 127 ), { ~multi.m_next_instrument(); });
-		if (( name == "SET_MARK"  && val == 127 ), { ~multi.m_new_instrument_clone(); });
+		if (( name == "PREV_MARK" && val == 127 ), { g_multi.m_prev_instrument(); });
+		if (( name == "NEXT_MARK" && val == 127 ), { g_multi.m_next_instrument(); });
+		if (( name == "SET_MARK"  && val == 127 ), { g_multi.m_new_instrument_clone(); });
 
 		// cycle toggles synth/mixer mode
 		if (( name == "CYCLE" && val == 127 ), {
@@ -149,25 +150,25 @@ f_set_general_actions={
 			// save scenes
 			if (( name.find( "SHIFT_1+R_BUTTON") != nil && val == 127 ), {
 				num=name.split($_)[3].asInteger;
-				~multi.m_active().m_save_scene(num-1);
+				g_multi.m_active().m_save_scene(num-1);
 			});
 
 			// load scenes
 			if (( name.beginsWith( "R_BUTTON")  && val == 127 ), {
 				num=name.split($_)[2].asInteger;
-				~multi.m_active().m_load_scene(num-1);
+				g_multi.m_active().m_load_scene(num-1);
 			});
 
 			// select active instrument
 			if (( name.beginsWith( "S_BUTTON")  && val == 127 ), {
 				num=name.split($_)[2].asInteger;
-				~multi.m_set_instrument(num-1);
+				g_multi.m_set_instrument(num-1);
 			});
 
 			// mute instrument
 			if (( name.beginsWith( "M_BUTTON")  && val == 127 ), {
 				num=name.split($_)[2].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_toggle_mute();
 				});
@@ -175,12 +176,12 @@ f_set_general_actions={
 			// solo instrument
 			if (( name.beginsWith( "SHIFT_1+M_BUTTON")  && val == 127 ), {
 				num=name.split($_)[3].asInteger;
-				~multi.m_toggle_solo(num-1);
+				g_multi.m_toggle_solo(num-1);
 			});
 			// unset mixer slider matched flag
 			if (( name.beginsWith("SLIDER" ) ), {
 				num=name.split($_)[1].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_unset_vol_match();
 				});
@@ -188,7 +189,7 @@ f_set_general_actions={
 			// unset mixer knob matched flag
 			if (( name.beginsWith("KNOB" ) ), {
 				num=name.split($_)[1].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_unset_pan_match();
 					inst.m_unset_aux_match();
@@ -200,7 +201,7 @@ f_set_general_actions={
 			// set a mixer channel volume
 			if (( name.beginsWith( "SLIDER_")), {
 				num=name.split($_)[1].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_setvol(val,false);
 				});
@@ -208,7 +209,7 @@ f_set_general_actions={
 			// set a mixer channel pan
 			if (( name.beginsWith( "KNOB_")), {
 				num=name.split($_)[1].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_setpan(val,false);
 				});
@@ -216,7 +217,7 @@ f_set_general_actions={
 			// set a mixer channel aux
 			if (( name.beginsWith( "SHIFT_1+KNOB_")), {
 				num=name.split($_)[2].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_setaux(val,false);
 				});
@@ -224,7 +225,7 @@ f_set_general_actions={
 			// mute instrument
 			if (( name.beginsWith( "M_BUTTON")  && val == 127 ), {
 				num=name.split($_)[2].asInteger;
-				inst=~multi.m_get(num-1);
+				inst=g_multi.m_get(num-1);
 				if ((inst!=nil),{
 					inst.m_toggle_mute();
 				});
@@ -232,7 +233,7 @@ f_set_general_actions={
 			// solo instrument
 			if (( name.beginsWith( "SHIFT_1+M_BUTTON")  && val == 127 ), {
 				num=name.split($_)[3].asInteger;
-				~multi.m_toggle_solo(num-1);
+				g_multi.m_toggle_solo(num-1);
 			});
 		});
 		// fx mode
@@ -250,7 +251,7 @@ f_set_general_actions={
 						if (( mapping[\name] == "disk play vol"),{
 							mapping.func(val,g_disk);
 						},{
-							mapping.func(val,~multi.fx);
+							mapping.func(val,g_multi.fx);
 						});
 					});
 				});
@@ -270,35 +271,16 @@ f_set_general_actions={
 				if (( mapping[\matched] == true ), {
 					mapping[\lastval]=val;
 					if (( mapping[\name] != nil ), {
-						mapping.func(val,~multi.fx2);
+						mapping.func(val,g_multi.fx2);
 					});
 				});
 				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
 
 		});
-		// 	// lfo mode
-		// if (( g_gui.m_get_mode() == 4 ), {
-		// 	var param,mapping;
-		// 	mapping=g_lfo_mappings.m_get(name);
-		// 	if (( mapping != nil ), {
-		// 		param=mapping[\name];
-		// 		if (( val == mapping[\lastval]),{
-		// 			mapping[\matched]=true;
-		// 		});
-		// 		if (( mapping[\matched] == true ), {
-		// 			mapping[\lastval]=val;
-		// 			if (( mapping[\name] != nil ), {
-		// 				//mapping.func(val,~multi.fx2);
-		// 			});
-		// 		});
-		// 		MyNotificationCenter.notify(\lfo,\cc_change,Array.with(param,val,mapping[\matched]));
-		// 	});
-
-		// });
 	});
 	MyNotificationCenter.register(\gui,\toggle_play,this,{
-		arg path;
+		|  path |
 		Log(\main).debug("gui toggle play event");
 		f_toggle_play_from_disk.(path);
 	});
@@ -311,72 +293,72 @@ f_set_general_actions={
 		f_toggle_record.();
 	});
 	MyNotificationCenter.register( \gui,\inst_sel,this,{
-		arg instno;
+		|  instno |
 		Log(\main).debug("gui inst sel event");
-		if ((~multi.inst_count == instno ),{
-			~multi.m_new_instrument_clone();
+		if ((g_multi.inst_count == instno ),{
+			g_multi.m_new_instrument_clone();
 		});
-		~multi.m_set_instrument(instno);
+		g_multi.m_set_instrument(instno);
 	});
 	MyNotificationCenter.register( \gui,\scene_sel,this,{
-		arg sceneno;
+		|  sceneno |
 		Log(\main).debug("gui scene sel %".format(sceneno+1));
-		~multi.m_active().m_load_scene(sceneno);
+		g_multi.m_active().m_load_scene(sceneno);
 	});
 	MyNotificationCenter.register( \gui,\scene_store,this,{
-		arg sceneno;
+		|  sceneno |
 		Log(\main).debug("gui scene store %".format(sceneno+1));
-		~multi.m_active().m_save_scene(sceneno);
+		g_multi.m_active().m_save_scene(sceneno);
 	});
 	MyNotificationCenter.register( \gui,\gui_sel,this,{
-		arg mode;
+		|  mode |
 		g_gui.m_set_mode(mode);
 	});
 	MyNotificationCenter.register( \gui,\level_change,this,{
-		arg num,val;
+		|  num,val |
 		var inst;
-		inst=~multi.m_get(num.asInteger);
+		inst=g_multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_setvol(val,true);
 		});
 	});
 	MyNotificationCenter.register( \gui,\pan_change,this,{
-		arg num,val;
+		|  num,val |
 		var inst;
-		inst=~multi.m_get(num.asInteger);
+		inst=g_multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_setpan(val,true);
 		});
 	});
 
 	MyNotificationCenter.register( \gui,\lpf_change,this,{
-		arg num,val;
+		|  num,val |
 		var inst;
-		inst=~multi.m_get(num.asInteger);
+		inst=g_multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_set_mix_lpf(val,true);
 		});
 	});
 
 	MyNotificationCenter.register( \gui,\aux_change,this,{
-		arg num,val;
+		|  num,val |
 		var inst;
-		inst=~multi.m_get(num.asInteger);
+		inst=g_multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_setaux(val,true);
 		});
 	});
 	MyNotificationCenter.register( \gui,\aux2_change,this,{
-		arg num,val;
+		|  num,val |
 		var inst;
-		inst=~multi.m_get(num.asInteger);
+		inst=g_multi.m_get(num.asInteger);
 		if ((inst!=nil),{
 			inst.m_setaux2(val,true);
 		});
 	});
 
 	MyNotificationCenter.register( \gui,\bpm_change,this,{
-		arg bpm;
+		|  bpm |
 		f_set_sequence_bpm.(bpm);
 	});
 
@@ -385,7 +367,7 @@ f_set_general_actions={
 	});
 
 	MyNotificationCenter.register(\gui,\fx_change,this,{
-		arg name,val;
+		|  name,val |
 		var param,mapping;
 		if (( g_gui.m_get_mode() == 2 ), {
 
@@ -398,7 +380,7 @@ f_set_general_actions={
 					if (( mapping[\name] == "disk play vol"),{
 						mapping.func(val,g_disk);
 					},{
-						mapping.func(val,~multi.fx);
+						mapping.func(val,g_multi.fx);
 					});
 				});
 				MyNotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
@@ -407,7 +389,7 @@ f_set_general_actions={
 		});
 	});
 	MyNotificationCenter.register(\gui,\fx2_change,this,{
-		arg name,val;
+		|  name,val |
 		var param,mapping;
 
 		if (( g_gui.m_get_mode() == 3 ), {
@@ -418,7 +400,7 @@ f_set_general_actions={
 				param=mapping[\name];
 
 				if (( mapping[\name] != nil ), {
-					mapping.func(val,~multi.fx2);
+					mapping.func(val,g_multi.fx2);
 				});
 				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
@@ -426,24 +408,7 @@ f_set_general_actions={
 		});
 	});
 	MyNotificationCenter.register(\gui,\lfo_change,this,{
-		arg name,val;
-		var param,mapping;
-		Log(\main).debug("lfo change % %".format(name,val));
-		if (( g_gui.m_get_mode() == 4 ), {
 
-			mapping=g_lfo_mappings.m_getbyname(name);
-			Log(\main).debug("lfo change : mapping % ".format(mapping));
-			if (( mapping != nil ), {
-				param=mapping[\name];
-				Log(\main).debug("lfo change : modulator % ".format(g_modulator));
-				g_modulator.m_cc_change(param,val);
-				if (( mapping[\name] != nil ), {
-					//mapping.func(val,~multi.fx2);
-				});
-				MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
-			});
-
-		});
 	});
 
 };
@@ -461,7 +426,7 @@ f_set_general_actions={
 // start looping an audio file from disk
 f_toggle_play_from_disk = {
 
-	arg path;
+	|  path |
 	var sf;
 	if ((g_playing),{
 		Log(\main).debug("Stop playing");
@@ -474,7 +439,7 @@ f_toggle_play_from_disk = {
 		if ((sf.numChannels == 2),{
 			Log(\main).debug("Start playing");
 			g_diskbuf = Buffer.cueSoundFile(s,path,0,2);
-			g_disk=Synth(\disk, [ \out:~multi.mixbus, \bufnum:g_diskbuf ]);
+			g_disk=Synth(\disk, [ \out:g_multi.mixbus, \bufnum:g_diskbuf ]);
 		},{
 			"Must be a stereo soundfile".postln;
 		});
@@ -500,12 +465,12 @@ f_toggle_record = {
 //---------------------------------------------------------------------------------------------------------------------------------------------
 f_toggle_sequence_scenes = {
 
-	~multi.m_active().m_toggle_sequence_scenes();
-	~multi.m_active().seq_step=1;
+	g_multi.m_active().m_toggle_sequence_scenes();
+	g_multi.m_active().seq_step=1;
 };
 //---------------------------------------------------------------------------------------------------------------------------------------------
 f_set_sequence_bpm = {
-	arg bpm;
+	|  bpm |
 	t.tempo_(32.0*(bpm/60.0));
 };
 //---------------------------------------------------------------------------------------------------------------------------------------------
@@ -514,10 +479,10 @@ f_reset={
 
 	var inst;
 
-	~multi.m_init(g_gui,g_mappings,g_instrument);
-	~multi.m_new_instrument(g_default_soundfile);
+	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
+	g_multi.m_new_instrument(g_default_soundfile);
 	g_mappings.m_clear_all_matches();
-	MyNotificationCenter.notify(\multi,\changed_inst,~multi.active);
+	MyNotificationCenter.notify(\multi,\changed_inst,g_multi.active);
 	8.do { |id| g_gui.m_update_levels(id,0,0); };
 };
 
@@ -535,7 +500,7 @@ f_reset={
 
 CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
 MyNotificationCenter.clear;
-// Events will throw on unknown method calls
+// Events will throw on unknown m_ method calls.
 Event.strict = true;
 f_log_level.(g_log_level);
 f_set_log_to_file.();
@@ -549,7 +514,7 @@ g_recording = false;
 f={
 	Log(\main).info("Init...");
 	f_set_general_actions.();
-	~multi=f_make_multi.();
+	g_multi=f_make_multi.();
 	g_instrument=f_make_instrument.();
 	g_gui=f_make_gui.();
 
@@ -559,9 +524,9 @@ f={
 	g_fx_mappings.m_init();
 	g_fx2_mappings.m_init();
 	g_lfo_mappings.m_init();
-	g_instrument.m_init(g_gui,g_mappings,~multi);
-	~multi.m_init(g_gui,g_mappings,g_instrument);
-	g_gui.m_init(~multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
+	g_instrument.m_init(g_gui,g_mappings,g_multi);
+	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
+	g_gui.m_init(g_multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
 	Log(\main).info("Init complete");
 	nil;
 };
@@ -574,14 +539,13 @@ t=TempoClock.new(16.0);
 	s.sync;
 	2.wait;
 	g_diskbuf = Buffer.alloc(s,2,2);
-	~multi.m_start_synths();
-	g_modulator.m_init();
+	g_multi.m_start_synths();
 	g_playing=false;
-	~multi.m_new_instrument(g_default_soundfile);
+	g_multi.m_new_instrument(g_default_soundfile);
 	MyNotificationCenter.notify( \inst, \mixchange,nil);
 	//f_log_level.(\info);
 	t.sched(0,{
-		~multi.m_tick_seqs();
+		g_multi.m_tick_seqs();
 		1.0;
 	});
 }.fork;
@@ -589,11 +553,14 @@ t=TempoClock.new(16.0);
 
 
 AppClock.sched(4,{
+
 	g_gui.m_update_gui_sequencer();
-	g_modulator.m_update();
+	f_log_level.(\info);
+	g_multi.m_update_modulators();
+	f_log_level.(\debug);
 	0.05;
 });
-	
+
 
 // handler to update GUI play cursor from position sent from grain Synth
 o=OSCFunc( {
@@ -606,7 +573,7 @@ o=OSCFunc( {
 },'/tr',s.addr);
 
 OSCFunc({
-	arg msg;
+	|  msg |
 	{
 		var id=msg[3].asInteger;
 		if( id != 99 , {

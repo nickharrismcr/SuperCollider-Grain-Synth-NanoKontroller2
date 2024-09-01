@@ -5,16 +5,19 @@
 (
 
 mappings:nil,
+lfo_mappings:nil,
 multi:nil,
 id:nil,
 active:false,
 params:nil,
+lfo_params:nil,
 out:nil,
 grain:nil,
 del:nil,
 rev:nil,
 soundfilename:nil,
 soundFileView:nil,
+modulator:nil,
 scene:0,
 bank:0,
 scenes:nil,
@@ -49,21 +52,21 @@ seq_mode:\step,
 seq_latch:true,
 seq_ticks_per_beat:16,
 seq_tick_counter:0,
-seq_mute_lev:1.0,
-seq_mute_target_lev:1.0,
-seq_mute_ramp_up:50,
-seq_mute_ramp_down:50,
+seq_mute_ramp_up:0.1,
+seq_mute_ramp_down:0.1,
 m_init: {
 
-	arg self,gui,mappings,multi;
+	|  self,gui,mappings,multi,lfo_mappings | 
 
 	Log(\instrument).debug("init");
 	self.mappings=mappings.deepCopy;
+	self.lfo_mappings=lfo_mappings.deepCopy;
 	self.mygui=gui;
 	self.multi=multi;
 	self.active=true;
 	self.id = self.multi.inst_count - 1;
 	self.params = Dictionary.new(80);
+	self.lfo_params = Dictionary.new(80);
 	self.sample_pos=0.5;
 	self.scan_width=0.5;
 	self.scan_dir=1;
@@ -82,15 +85,13 @@ m_init: {
 	self.delbuf1=Buffer.alloc(s,44100*8,1);
 	self.delbuf2=Buffer.alloc(s,44100*8,1);
 	self.m_init_seq();
+	self.modulator=Library.at(\import).("lib/modulator.scd").m_init(self);
 	Log(\instrument).debug("init done");
-
-
 },
-
 // on init, is registered to be called on \midi_in event
 m_setcontrol: {
 
-	arg self,name,val;
+	|  self,name,val | 
 	var mapping,lastvalue,matched,param,group;
 
 	Log(\instrument).debug("setcontrol % % ".format(name,val));
@@ -116,7 +117,7 @@ m_setcontrol: {
 },
 m_setcontrol_gui: {
 
-	arg self,name,val;
+	|  self,name,val | 
 	var mapping,param,group;
 
 	Log(\instrument).debug("gui setcontrol % % ".format(name,val));
@@ -136,9 +137,27 @@ m_setcontrol_gui: {
 		});
 	});
 },
+m_setlfo_gui: {
+
+	|  self,name,val | 
+	var param,mapping;
+	Log(\instrument).debug("lfo change % %".format(name,val));
+	if (( self.mygui.m_get_mode() == 4 ), {
+
+		mapping=self.lfo_mappings.m_getbyname(name);
+		Log(\instrument).debug("lfo change : mapping % ".format(mapping));
+		if (( mapping != nil ), {
+			param=mapping[\name];
+			mapping[\lastval]=val;
+			self.modulator.m_cc_change(param,val);
+			MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+		});
+
+	});
+},
 m_add_lfo: {
 
-	arg self,name,val;
+	|  self,name,val | 
 	var mapping,param,group,control,base,mod;
 	Log(\instrument).debug("lfo setcontrol % % ".format(name,val));
 	control=self.mappings.m_get_param(name);
@@ -163,7 +182,7 @@ m_add_lfo: {
 
 m_start_synths: {
 
-	arg self;
+	|  self | 
 
 	Log(\instrument).debug("m_start_synths");
 	self.out=Synth(\out,
@@ -174,7 +193,8 @@ m_start_synths: {
 			\auxlev: 0.0,
 			\aux2: self.multi.fx2bus,
 			\aux2lev: 0.0,
-			\id:self.id
+			\id:self.id,
+			\muteramp:self.multi.mute_ramp_time
 		]
 	);
 	self.rev=Synth(\rev, [ \in:self.reverbbus, \out: self.outbus ]);
@@ -191,7 +211,7 @@ m_start_synths: {
 // set default values on all controllers
 m_set_controller_defaults: {
 
-	arg self;
+	|  self | 
 	self.mappings.m_get_all().keysValuesDo
 	{
 		|k,v|
@@ -212,7 +232,7 @@ m_set_controller_defaults: {
 // set instrument volume
 m_setvol: {
 
-	arg self,val,forced;
+	|  self,val,forced | 
 
 	Log(\instrument).debug("setvol % % ".format(self.id, val));
 	if (( (self.vol_matched == false) && (forced.not)),{
@@ -229,7 +249,7 @@ m_setvol: {
 // set instrument pan
 m_setpan: {
 
-	arg self,val,forced;
+	|  self,val,forced | 
 
 	Log(\instrument).debug("setpan % % ".format(self.id, val));
 	if (( (self.pan_matched == false ) && (forced.not)),{
@@ -248,7 +268,7 @@ m_setpan: {
 // set instrument mix lpf
 m_set_mix_lpf: {
 
-	arg self,val,forced;
+	|  self,val,forced | 
 
 	Log(\instrument).debug("setlpf % % ".format(self.id, val));
 
@@ -262,7 +282,7 @@ m_set_mix_lpf: {
 // set instrument aux send
 m_setaux: {
 
-	arg self,val,forced;
+	|  self,val,forced | 
 
 	Log(\instrument).debug("setaux % % ".format(self.id, val));
 	if (( (self.aux_matched == false ) && (forced.not)) ,{
@@ -279,7 +299,7 @@ m_setaux: {
 // set instrument aux2 send
 m_setaux2: {
 
-	arg self,val,forced;
+	|  self,val,forced | 
 
 	Log(\instrument).debug("setaux2 % % ".format(self.id, val));
 	if (( (self.aux2_matched == false ) && (forced.not)) ,{
@@ -295,7 +315,7 @@ m_setaux2: {
 //------------------------------------------------------------------------------------------------------------------------
 // toggle instrument mute
 m_toggle_mute: {
-	arg self;
+	|  self | 
 	if (( self.mute == 0 ) ,{
 		self.mute=1.0;
 	},{
@@ -308,7 +328,7 @@ m_toggle_mute: {
 //------------------------------------------------------------------------------------------------------------------------
 // set instrument mute ( used by solo )
 m_set_mute: {
-	arg self,setting;
+	|  self,setting | 
 	Log(\instrument).debug("set mute % % ".format(self.id, setting));
 	if (( setting ) ,{
 		self.mute=0.0;
@@ -324,7 +344,7 @@ m_set_mute: {
 // mixer inst vol match status
 m_unset_vol_match: {
 
-	arg self;
+	|  self | 
 	self.vol_matched = false;
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -332,7 +352,7 @@ m_unset_vol_match: {
 // mixer inst pan match status
 m_unset_pan_match: {
 
-	arg self;
+	|  self | 
 	self.pan_matched = false;
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -340,7 +360,7 @@ m_unset_pan_match: {
 // mixer inst aux match status
 m_unset_aux_match: {
 
-	arg self;
+	|  self | 
 	self.aux_matched = false;
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -348,7 +368,7 @@ m_unset_aux_match: {
 // mixer inst aux2 match status
 m_unset_aux2_match: {
 
-	arg self;
+	|  self | 
 	self.aux2_matched = false;
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -356,13 +376,18 @@ m_unset_aux2_match: {
 // store all mapping parameters
 m_store_parameters:  {
 
-	arg self;
+	|  self | 
 	Log(\instrument).debug("Store parameters ");
 	self.mappings.m_get_all().keysValuesDo {
 
-		arg k,v;
+		|  k,v | 
 		Log(\instrument).debug("Store parameters % = % ".format(v[\name],v[\lastval]));
 		self.params.put(k,v[\lastval]);
+	};
+	self.lfo_mappings.m_get_all().keysValuesDo { 
+		|  k,v | 
+		Log(\instrument).debug("Store parameters % = % ".format(v[\name],v[\lastval]));
+		self.lfo_params.put(k,v[\lastval]);
 	};
 	Log(\instrument).debug("Store parameters done");
 },
@@ -370,13 +395,13 @@ m_store_parameters:  {
 // reset matched status of all params sharing this controller
 m_unmatch_group: {
 
-	arg self,mapping;
+	|  self,mapping | 
 	var group;
 
 	Log(\instrument).debug("m_unmatch_group");
 	group=mapping[\group];
 	self.mappings.m_get_group(group).do {
-		arg v;
+		|  v | 
 		if ((v[\name] != nil ),{
 			if ((v[\order] != mapping[\order] ),{
 				v[\matched]=false;
@@ -391,7 +416,7 @@ m_unmatch_group: {
 // load a sound file
 m_load_sound_file:{
 
-	arg self,filename;
+	|  self,filename | 
 
 	Log(\instrument).debug("load_sound_file %".format(filename));
 	self.soundfilename=filename;
@@ -430,7 +455,7 @@ m_load_sound_file:{
 // replace a sound file
 m_replace_soundfile: {
 
-	arg self,path;
+	|  self,path | 
 
 	Log(\instrument).debug("replace_soundfile");
 	self.m_load_sound_file(path);
@@ -444,38 +469,39 @@ m_replace_soundfile: {
 // load instrument scene into current params
 m_load_scene: {
 
-	arg self,scene;
+	|  self,scene | 
 	var slot,mapping,params;
 
-	Log(\instrument).debug("f_load_scene slot %".format(scene));
-	self.scene=scene;
-	slot=self.scene + ( self.bank * 8);
-	params=self.scenes.at(slot);
-	if ((params != nil ), {
-		self.params=params.deepCopy;
-		self.m_set_synth();
-	});
-
-
-	Log(\instrument).debug("f_load_scene done");
+	if ( scene != self.scene ) {
+		Log(\instrument).debug("f_load_scene slot %".format(scene));
+		self.scene=scene;
+		slot=self.scene + ( self.bank * 8);
+		params=self.scenes.at(slot);
+		if ((params != nil ), {
+			self.params=params.deepCopy;
+			self.m_set_synth();
+		});
+		Log(\instrument).debug("f_load_scene done");
+	};
+	
 },
 //------------------------------------------------------------------------------------------------------------------------
 // set synths for current params
 m_set_synth: {
 
-	arg self;
+	|  self | 
 	var mapping;
 
 	Log(\instrument).debug("m_set_synth");
 	self.params.keysValuesDo {
-		arg cont,val;
+		|  cont,val | 
 
 		mapping=self.mappings.m_get(cont);
 		if ((mapping[\name] != "master vol"),{
 			mapping[\lastval]=val;
 			mapping.func(val,self);
 			mapping[\matched]=false;
-			if ( (self.id == ~multi.active),{
+			if ( (self.id == self.multi.active),{
 				MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 			});
 		});
@@ -488,7 +514,7 @@ m_set_synth: {
 // store current params as instrument scene
 m_save_scene: {
 
-	arg self,scene;
+	|  self,scene | 
 	var slot;
 
 	Log(\instrument).debug("m_save_scene ");
@@ -501,12 +527,12 @@ m_save_scene: {
 },
 //--------------------------------------------------------
 m_init_seq:{
-	arg self;
+	|  self | 
 	self.sequencer=Array2D.new(self.seq_rows,self.seq_columns);
 	self.seq_rows.do {
-		arg r;
+		|  r | 
 		self.seq_columns.do {
-			arg c;
+			|  c | 
 			self.m_seq_set(r,c,false);
 		};
 	};
@@ -514,10 +540,10 @@ m_init_seq:{
 },
 //--------------------------------------------------------
 m_toggle_seq: {
-	arg self,row,col,val;
+	|  self,row,col,val | 
 	val=self.m_seq_get(row,col);
 	self.seq_rows.do {
-		arg r;
+		|  r | 
 		self.m_seq_set(r,col,false);
 		if ( (r == row)  , {
 			self.m_seq_set(r,col,val.not);
@@ -526,22 +552,21 @@ m_toggle_seq: {
 },
 //--------------------------------------------------------
 m_seq_set: {
-	arg self,row,col,val;
+	|  self,row,col,val | 
 	self.sequencer.put(row,col,val);
 },
 //--------------------------------------------------------
 m_seq_get: {
-	arg self,row,col;
+	|  self,row,col | 
 	self.sequencer.at(row,col);
 },
 //--------------------------------------------------------
 m_seq_tick: {
-	arg self;
+	|  self | 
 	var val;
 
 	if ( self.seq_active, {
 		self.seq_tick_counter = self.seq_tick_counter + 1;
-		self.m_seq_update_mute();
 		if ( self.seq_tick_counter == self.seq_ticks_per_beat,{
 			self.seq_tick_counter = 0;
 			case
@@ -566,10 +591,10 @@ m_seq_tick: {
 },
 //--------------------------------------------------------
 m_seq_val: {
-	arg self;
+	|  self | 
 	var rv=0;
 	self.seq_rows.do{
-		arg r;
+		|  r | 
 		if ( self.m_seq_get(r,self.seq_step-1), {
 			rv = r+1;
 		});
@@ -578,29 +603,29 @@ m_seq_val: {
 },
 //--------------------------------------------------------
 m_set_seq_mode: {
-	arg self,mode;
+	|  self,mode | 
 	self.seq_mode = mode;
 },
 //--------------------------------------------------------
 m_toggle_seq_active: {
-	arg self;
+	|  self | 
 	self.seq_active=self.seq_active.not;
-	if (self.seq_active.not,{ self.seq_mute_target_lev = 1.0 ;});
+	if (self.seq_active.not,{ self.seq_mute_target_lev = 1.0 ;}); 
 },
 //--------------------------------------------------------
 m_set_seq_steps: {
-	arg self,steps;
+	|  self,steps | 
 	self.seq_columns=steps;
 },
 //--------------------------------------------------------
 m_toggle_seq_latch: {
-	arg self;
+	|  self | 
 	self.seq_latch=self.seq_latch.not;
 },
 //--------------------------------------------------------
 m_set_seq_tempo_division: {
 
-	arg self,division;
+	|  self,division | 
 	var tpb;
 	switch (
 		division,
@@ -622,7 +647,7 @@ m_set_seq_tempo_division: {
 //--------------------------------------------------------
 m_get_seq_division: {
 
-	arg self ;
+	|  self  | 
 	var div;
 	switch (
 		self.seq_ticks_per_beat,
@@ -644,43 +669,31 @@ m_get_seq_division: {
 //--------------------------------------------------------
 // sequencer version of mute with ramp up/down
 m_seq_mute: {
-	arg self, which;
-	var lev = if (which,{0.0;},{1.0;});
-	self.seq_mute_target_lev = lev; 
-	
-},
-//--------------------------------------------------------
-m_seq_update_mute: { 
-
-	arg self;
-	var lev=self.seq_mute_lev;
-	var targ=self.seq_mute_target_lev;
-	var diff = targ - lev ; 
-	var up=self.seq_mute_ramp_up.linlin(0,100,0.001,0.5);
-	var dn=self.seq_mute_ramp_down.linlin(0,100,0.001,0.5);
-	
-	if ( diff > 0.0 , {
-		lev= (lev + up).clip2(targ);
-	});
-	if ( diff < 0.0 , {
-		lev= (lev-dn);
-		if ( lev < 0, {lev=0;});
-	}); 
- 
-	self.seq_mute_lev=lev;
+	|  self, which | 
+	var lev = if (which) {0.0;}{1.0;};
 	self.grain.set(\mute_level,lev);
 },
 //--------------------------------------------------------
 m_set_seq_mute_ramp_up: {
-	arg self,val;
-	self.seq_mute_ramp_up = val;
+	|  self,val | 
+	self.seq_mute_ramp_up = val.linexp(0,100,0.01,10);
+	self.grain.set(\mute_time_up,self.seq_mute_ramp_up);
 },
 //--------------------------------------------------------
 m_set_seq_mute_ramp_down: {
-	arg self,val;
-	self.seq_mute_ramp_down = val;
-}
+	|  self,val | 
+	self.seq_mute_ramp_down = val.linexp(0,100,0.01,10);
+	self.grain.set(\mute_time_down,self.seq_mute_ramp_down);
+},
 //--------------------------------------------------------
-
+m_update_modulator: {
+	|  self | 
+	self.modulator.m_update();
+},
+//--------------------------------------------------------
+m_set_mute_ramp_time: {
+	| self |
+	self.out.set(\muteramp,self.multi.mute_ramp_time);
+}
 );
 

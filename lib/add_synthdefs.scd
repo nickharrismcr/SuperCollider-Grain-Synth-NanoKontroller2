@@ -40,7 +40,8 @@
 			lpf_lfo_freq=1.0,
 			lpf_lfo_shape=0.5,
 			mute_level=1.0,
-			mute_time=0.01
+			mute_time_up=0.01,
+			mute_time_down=0.01
 			|
 
 			var mix, clk, durmod,slowclk, l_sig,r_sig,length,frames,spos, scan, linscan, lfoscan,pitch;
@@ -53,7 +54,7 @@
 			slowclk = Impulse.kr(5);
 
 			durmod=Lag.kr(dur,0.02)+TRand.kr(0,0.2*durjitter,clk);
-			pitch=Lag.kr(rate,0.01)*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
+			pitch=rate*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
 			length=BufDur.kr(leftbuf);
 			frames=BufFrames.kr(rightbuf);
 			linscan=VarSaw.kr(scanrate, 0, scanshape, scanwidth/2 ,0 );
@@ -103,7 +104,7 @@
 			lpff=Clip.kr(2*lpflfo*Lag.kr(lpf,0.1),1,20000);
 			lpfsig=LPF.ar(ringmix,Lag.kr(lpff,0.1));
 			hpfsig=HPF.ar(lpfsig,Lag.kr(hpf));
-			lag_mute_level=Lag.kr(mute_level,mute_time);
+			lag_mute_level=LagUD.kr(mute_level,mute_time_up,mute_time_down);
 
 			outmix=hpfsig*amp*master_amp*lag_mute_level;
 			sendonesig=hpfsig*sendonelev*master_amp*lag_mute_level;
@@ -129,7 +130,7 @@
 
 	SynthDef( \grey,
 		{
-			arg in, out, level=1.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, feedback= 0.9, modDepth= 0.1, modFreq= 2.0;
+			|  in, out, level=1.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, feedback= 0.9, modDepth= 0.1, modFreq= 2.0 | 
 			var inp,verb;
 
 			inp=In.ar(in,2);
@@ -151,12 +152,15 @@
 
 	SynthDef(\out, {
 
-		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,lpfreq=20000|
+		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,lpfreq=20000,muteramp=2|
 		var inp,nl,nr,bal;
-		var lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
+		var rampvol,rampaux,rampaux2,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
 		inp=In.ar(in,2)/2 ;
-		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
-		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*vol;
+		rampvol=Lag.kr(vol,muteramp);
+		rampaux=Lag.kr(auxlev,muteramp);
+		rampaux2=Lag.kr(aux2lev,muteramp);
+		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*rampvol;
+		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*rampvol;
 		bal=Balance2.ar(nl,nr,pan);
 		lpf=LPF.ar(bal,lpfreq);
 		lev_imp = Impulse.kr(10);
@@ -166,8 +170,8 @@
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
 		Out.ar(out,lpf);
-		Out.ar(aux,vol*lpf*auxlev);
-		Out.ar(aux2,vol*lpf*aux2lev);
+		Out.ar(aux,vol*lpf*rampaux);
+		Out.ar(aux2,vol*lpf*rampaux2);
 
 	}).add;
 
@@ -213,7 +217,7 @@
 		var input = In.ar(in, 2);
 		var output = input + Fb({
 
-			arg feedback; // this will contain the delayed output from the Fb unit
+			|  feedback |  // this will contain the delayed output from the Fb unit
 
 			var left,right;
 			var magic = LeakDC.ar(feedback*fb + input);

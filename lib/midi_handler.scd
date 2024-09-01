@@ -7,7 +7,7 @@
 	trace:true,
 	m_name: { |self,val|  self.names.at(val); },
 	m_update: {
-		arg self,p_val,p_num,p_chan,p_src;
+		|  self,p_val,p_num,p_chan,p_src | 
 		var name;
 		// notify dependants of change
 		name=self.m_name(p_num);

@@ -6,6 +6,7 @@ list:nil,
 active:nil,
 inst_count:0,
 mappings:nil,
+lfo_mappings:nil,
 proto:nil,
 tracefunc:nil,
 soloed:-1,
@@ -16,13 +17,14 @@ out:nil,
 fx:nil,
 fx2:nil,
 trace:true,
+mute_ramp_time:2.0,
 m_init: {
-	arg self,gui,mappings,proto;
+	| self,gui,mappings,proto,lfo_mappings | 
 
 	Log(\multi).debug("init");
 	self.mygui=gui;
 	self.list.do {
-		arg inst;
+		| inst | 
 
 		inst.grain.free;
 		inst.rev.free;
@@ -35,14 +37,33 @@ m_init: {
 	self.list=Array.new(8);
 	self.active=0;
 	if ((self.mappings==nil), { self.mappings=mappings.deepCopy; });
+	self.lfo_mappings=lfo_mappings;
 	if ((self.proto==nil), { self.proto=proto; });
 	self.inst_count=0;
+
+	// wire MIDI cc change to instrument control change
+	MyNotificationCenter.register( \midi, \midi_in, this, {
+		| name, val |
+		self.m_active().m_setcontrol(name,val);
+	});
+	MyNotificationCenter.register( \gui, \control_change, this, {
+		| name, val |
+		self.m_active().m_setcontrol_gui(name,val);
+	});
+	MyNotificationCenter.register( \gui, \lfo_change, this, {
+		| name, val | 
+		self.m_active().m_setlfo_gui(name,val);
+	} );
+	MyNotificationCenter.register( \gui, \mute_ramp_time_change, this, {
+		| val |
+		self.m_set_mute_ramp_times(val);
+	});
 	Log(\multi).debug("init done");
 
 },
 m_start_synths: {
 	
-	arg self;
+	| self | 
 	Log(\multi).debug("Starting synths");
 	self.mixbus = Bus.audio(s,2);
 	self.fxbus = Bus.audio(s,2);
@@ -54,23 +75,23 @@ m_start_synths: {
 
 },
 m_active: {
-	arg self;
+	| self | 
 	//Log(\multi).debug("active %".format(self.active));
 	self.list.at(self.active);
 },
 m_get: {
-	arg self,id;
+	| self,id | 
 	self.list.at(id);
 },
 m_set_active: {
-	arg self,id;
+	| self,id | 
 	Log(\multi).debug("set active");
 	self.active=id;
 	self.list.at(self.active).active = true;
 	Log(\multi).debug("set active done");
 },
 m_store_active_parameters: {
-	arg self;
+	| self | 
 	Log(\multi).debug("instruments store_active_parameters");
 	self.m_active().m_store_parameters();
 	Log(\multi).debug("instruments store_active_parameters done");
@@ -79,7 +100,7 @@ m_store_active_parameters: {
 // add a new instrument
 m_new_instrument: {
 
-	arg self,soundfile;
+	| self,soundfile | 
 	var new_inst,slider;
 
 	Log(\multi).debug("new_instrument");
@@ -87,7 +108,7 @@ m_new_instrument: {
 		self.m_set_all_inactive();
 		self.inst_count=self.inst_count + 1;
 		new_inst = Event.new(60,self.proto);
-		new_inst.m_init(self.mygui,self.mappings,self);
+		new_inst.m_init(self.mygui,self.mappings,self,self.lfo_mappings);
 		new_inst.m_load_sound_file(soundfile);
 		new_inst.m_start_synths();
 		new_inst.m_set_controller_defaults();
@@ -96,15 +117,6 @@ m_new_instrument: {
 		self.active=self.inst_count - 1;
 		self.m_store_active_parameters();
 
-		// wire MIDI cc change to instrument control change
-		MyNotificationCenter.register( \midi, \midi_in, new_inst, {
-			| name,val|
-			new_inst.m_setcontrol(name,val);
-		});
-		MyNotificationCenter.register( \gui, \control_change, new_inst, {
-			| name,val|
-			new_inst.m_setcontrol_gui(name,val);
-		});
 		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 		MyNotificationCenter.notify( \inst, \mixchange,nil);
 		Log(\multi).debug("new_instrument done");
@@ -114,8 +126,8 @@ m_new_instrument: {
 // add a new instrument, cloning currently active
 m_new_instrument_clone: {
 
-	arg self;
-	var new_inst,slider,params,soundfile;
+	| self | 
+	var new_inst,slider,params,lfo_params,soundfile;
 
 	Log(\multi).debug("new_instrument_clone");
 	{
@@ -125,6 +137,7 @@ m_new_instrument_clone: {
 			soundfile = self.m_active().soundfilename;
 			self.m_new_instrument(soundfile);
 			self.m_active().params=params.deepCopy;
+			self.m_active().lfo_params=Dictionary.new(80);
 			self.m_active().m_set_synth();
 		});
 		Log(\multi).debug("f_new_instrument done");
@@ -135,7 +148,7 @@ m_new_instrument_clone: {
 // select instrument
 m_set_instrument: {
 
-	arg self,inst_no;
+	| self,inst_no | 
 
 	Log(\multi).debug("set instrument % ".format(inst_no));
 	if (( inst_no < self.inst_count ), {
@@ -149,13 +162,13 @@ m_set_instrument: {
 	});
 },
 m_prev_instrument: {
-	arg self;
+	| self | 
 	if ((self.active > 0),{
 		self.m_set_instrument(self.active -1 );
 	});
 },
 m_next_instrument: {
-	arg self;
+	| self | 
 	if ((self.active < (self.inst_count - 1)),{
 		self.m_set_instrument(self.active + 1 );
 	});
@@ -163,13 +176,13 @@ m_next_instrument: {
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // solo selected instrument
 m_toggle_solo: {
-	arg self,inst_id;
+	| self,inst_id | 
 
 	// channel already solo'd, unmute all
 	if (( inst_id == self.soloed ),{
 		Log(\multi).debug("unsolo channel %".format(inst_id));
 		self.list.do {
-			arg inst;
+			| inst | 
 			inst.m_set_mute(false);
 		};
 		self.soloed = -1;
@@ -177,7 +190,7 @@ m_toggle_solo: {
 		// solo a new channel
 		Log(\multi).debug("new solo channel %".format(inst_id));
 		self.list.do {
-			arg inst;
+			| inst | 
 			inst.m_set_mute(true);
 			if (( inst.id == inst_id ),{
 				inst.m_set_mute(false);
@@ -188,9 +201,9 @@ m_toggle_solo: {
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
 m_tick_seqs: {
-	arg self;
+	| self | 
 	self.list.do {
-		arg inst;
+		| inst | 
 		var val;
 		inst.m_seq_tick();
 	};
@@ -198,48 +211,48 @@ m_tick_seqs: {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------
 m_set_seq_mode: {
-	arg self,mode;
+	| self,mode | 
 	self.m_active().m_set_seq_mode(mode);
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
 m_toggle_seq_active: {
-	arg self,mode;
+	| self,mode | 
 	self.m_active().m_toggle_seq_active();
 },
 //-------------------------------------------------------------------------
 m_toggle_seq_latch: {
-	arg self,mode;
+	| self,mode | 
 	self.m_active().m_toggle_seq_latch();
 },
 //-------------------------------------------------------------------------
 m_set_seq_steps: {
-	arg self,steps;
+	| self,steps | 
 	self.m_active().m_set_seq_steps(steps);
 },
 //-------------------------------------------------------------------------
 m_set_seq_tempo_division: {
-	arg self,div;
+	| self,div | 
 	self.m_active().m_set_seq_tempo_division(div);
 },
 //--------------------------------------------------------
 m_set_seq_mute_ramp_up: {
-	arg self,val;
+	| self,val | 
 	self.m_active().m_set_seq_mute_ramp_up(val);
 },
 //--------------------------------------------------------
 m_set_seq_mute_ramp_down: {
-	arg self,val;
+	| self,val | 
 	self.m_active().m_set_seq_mute_ramp_down(val);
 },
 //-------------------------------------------------------------------------
 // hide all soundfileviews then show the currently active one - run on change of instrument
 m_update_gui_grain_display: {
 
-	arg self;
+	| self | 
 	{
 		Log(\multi).debug("update_gui_grain_display");
 		self.list.do {
-			arg inst;
+			| inst | 
 
 			if (( inst != nil ),{
 				if ((inst.active),{
@@ -257,7 +270,7 @@ m_update_gui_grain_display: {
 // set all instruments in g_instruments to inactive
 m_set_all_inactive: {
 
-	arg self;
+	| self | 
 	Log(\multi).debug("m_set_all_inactive");
  
 	self.list.do {
@@ -270,16 +283,16 @@ m_set_all_inactive: {
 // load mappings from save for currently active instrument for display
 m_load_active_parameters: {
 
-	arg self;
-	var inst,mapping;
+	| self | 
+	var inst,mapping,lfo_mapping;
 
 	Log(\multi).debug("Load active parameters ");
 	inst=self.m_active();
 	inst.params.keysValuesDo {
 
-		arg k,v;
+		| k,v | 
 
-		Log(\multi,"Load active parameters % = % ".format(k,v));
+		Log(\multi).debug("Load active parameters % = % ".format(k,v));
 		mapping=self.mappings.m_get(k);
 		if ((mapping[\name]!=nil),{
 			mapping[\lastval]=v;
@@ -287,18 +300,29 @@ m_load_active_parameters: {
 			MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 		});
 	};
+	inst.lfo_params.keysValuesDo {
+		| k,v | 
+
+		Log(\multi).debug("Load active lfo parameters % = % ".format(k,v));
+		lfo_mapping=self.lfo_mappings.m_get(k);
+		if ((lfo_mapping[\name]!=nil),{
+			lfo_mapping[\lastval]=v;
+			lfo_mapping[\matched]=false;
+			MyNotificationCenter.notify(\lfos,\cc_change,Array.with(lfo_mapping[\name],lfo_mapping[\lastval],false));
+		});
+	};
 	Log(\multi).debug("Load active parameters done");
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // randomize a patch
 m_randomize_active: {
-	arg self;
+	| self | 
 	var inst;
 
 	inst=self.m_active();
 	self.mappings.m_get_all().keysValuesDo {
 
-		arg name,mapping;
+		| name,mapping | 
 		var val;
 
 		if ((mapping[\randomizable]==true),{
@@ -314,26 +338,26 @@ m_randomize_active: {
 // save patch (all instruments/scenes)
 m_save_patch: {
 
-	arg self,filename;
+	| self,filename | 
 	var patchfile,params;
 
 	patchfile=File(filename,"w");
 
 	self.m_store_active_parameters();
 	self.list.do {
-		arg inst,inst_index;
+		| inst,inst_index | 
 		patchfile.write("*,%,%\n".format(inst_index,inst.soundfilename));
 		inst.params.keysValuesDo {
-			arg key,value;
+			| key,value | 
 			patchfile.write("+,%,%,%\n".format(inst_index,key,value));
 		};
 		patchfile.write("@,\n");
 		( inst.scenes != nil).if {
 			inst.scenes.do {
-				arg scene,scene_index;
+				| scene,scene_index | 
 				( scene != nil ).if {
 					scene.keysValuesDo {
-						arg key,value;
+						| key,value | 
 						patchfile.write("=,%,%,%,%\n".format(inst_index,scene_index,key,value));
 					};
 				};
@@ -342,9 +366,9 @@ m_save_patch: {
 		patchfile.write(":,%,%\n".format(inst_index,inst.seq_mode.asString));
 		patchfile.write("?,%,%\n".format(inst_index,inst.seq_latch.asString));
 		inst.sequencer.rowsDo {
-			arg row,irow;
+			| row,irow | 
 			row.do {
-				arg val,col;
+				| val,col | 
 				patchfile.write("!,%,%,%,%\n".format(inst_index,irow,col,val));
 			};
 		};
@@ -355,7 +379,7 @@ m_save_patch: {
 // load patch
 m_load_patch: {
 
-	arg self,path;
+	| self,path | 
 	var patch, inst;
 
 	Log(\multi).debug("load_patch");
@@ -365,7 +389,7 @@ m_load_patch: {
 	patch=CSVFileReader.read(path);
 
 	patch.do {
-		arg line,index;
+		| line,index | 
 		var filename,cont,val,scene,mapping;
 		var row,col,seq_val;
 
@@ -384,7 +408,7 @@ m_load_patch: {
 		if (( line[0] == "@" ),{
 			Log(\multi).debug("Set parameters");
 			inst.params.keysValuesDo {
-				arg cont,val;
+				| cont,val | 
 				mapping=self.mappings.m_get(cont);
 				mapping[\lastval]=val;
 				mapping.func(val,inst);
@@ -416,8 +440,25 @@ m_load_patch: {
 		});
 	};
 	Log(\multi).debug("load_patch done");
-};
+},
+//------------------------------------------------------------------------------------------------------------------------
+m_update_modulators: {
+	| self | 
 
+	self.list.do {
+		|inst|
+		inst.m_update_modulator();
+	}
+},
+//------------------------------------------------------------------------------------------------------------------------
+m_set_mute_ramp_times: {
+	| self, val | 
 
+	self.mute_ramp_time = val; 
+	self.list.do {
+		|inst| 
+		inst.m_set_mute_ramp_time();
+	};
+}
 );
 
