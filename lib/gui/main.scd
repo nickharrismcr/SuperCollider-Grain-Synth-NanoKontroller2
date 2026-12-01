@@ -5,6 +5,7 @@
 	var l_record_button, l_load_file_button, l_reset_button;
 	var l_play_from_disk_button;
 	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label;
+	var l_sequence_insts_button,l_sequence_insts_time,l_sequence_insts_time_label;
 
 // main functions
 
@@ -105,12 +106,12 @@
 		MyNotificationCenter.notify(\gui,\reset);
 	};
 
-	l_bpm_label = StaticText.new(gui.win,Rect(1070,0,30,20));
-	l_bpm_label.background = Color.black;
+	l_bpm_label = StaticText.new(gui.win,Rect(1070,5,30,20));
+	l_bpm_label.background = gui.grey;
 	l_bpm_label.stringColor = Color.white;
 	l_bpm_label.string = "BPM";
 
-	l_bpm = NumberBox.new(gui.win,Rect(1120,0,40,20));
+	l_bpm = NumberBox.new(gui.win,Rect(1120,5,40,20));
 	l_bpm.step_(1);
 	l_bpm.value_(60.0);
 	l_bpm.background = gui.darkblue;
@@ -120,12 +121,12 @@
 		MyNotificationCenter.notify(\gui,\bpm_change,view.value);
 	};
 
-	l_ramp_time_label = StaticText.new(gui.win,Rect(860,0,90,20));
-	l_ramp_time_label.background = Color.black;
+	l_ramp_time_label = StaticText.new(gui.win,Rect(860,5,90,20));
+	l_ramp_time_label.background = gui.grey;
 	l_ramp_time_label.stringColor = Color.white;
 	l_ramp_time_label.string = "Mute Ramp Time";
 
-	l_ramp_time = NumberBox.new(gui.win,Rect(950,0,40,20));
+	l_ramp_time = NumberBox.new(gui.win,Rect(950,5,40,20));
 	l_ramp_time.step_(1);
 	l_ramp_time.scroll_step_(1);
 	l_ramp_time.value_(1);
@@ -138,4 +139,30 @@
 		MyNotificationCenter.notify(\gui,\mute_ramp_time_change,view.value);
 	};
 
+	l_sequence_insts_button=Button.new(gui.win,Rect(500,5,70,20));
+	l_sequence_insts_button.states_([[ "Sequence", Color.white, Color.black ],[ "Sequence", Color.black, Color.white ]]);
+	l_sequence_insts_button.font = Font("Monaco",10);
+	l_sequence_insts_button.action={
+		|view|
+		MyNotificationCenter.notify(\gui,\toggle_sequence);
+	};
+
+	
+	l_sequence_insts_time_label = StaticText.new(gui.win,Rect(660,5,90,20));
+	l_sequence_insts_time_label.background = gui.grey;
+	l_sequence_insts_time_label.stringColor = Color.white;
+	l_sequence_insts_time_label.string = "Step Time";
+
+	l_sequence_insts_time=NumberBox.new(gui.win,Rect(580,5,70,20));
+	l_sequence_insts_time.step_(1);
+	l_sequence_insts_time.scroll_step_(1);
+	l_sequence_insts_time.value_(1);
+	l_sequence_insts_time.clipLo_(0);
+	l_sequence_insts_time.clipHi_(20);
+	l_sequence_insts_time.background = gui.darkblue;
+	l_sequence_insts_time.normalColor = Color.white;
+	l_sequence_insts_time.action={
+		|   view | 
+		MyNotificationCenter.notify(\gui,\seq_step_time_change,view.value);
+	};
 };

@@ -13,11 +13,18 @@ soloed:-1,
 mygui:nil,
 mixbus:nil,
 fxbus:nil,
+fx2bus:nil,
+fx3bus:nil,
 out:nil,
 fx:nil,
 fx2:nil,
+fx3:nil,
 trace:true,
 mute_ramp_time:2.0,
+inst_seq:false,
+inst_seq_step:0,
+inst_seq_step_time:1,
+vst_controller:nil,
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
@@ -31,6 +38,7 @@ m_init: {
 		inst.del.free;
 		inst.out.free;
 		MyNotificationCenter.unregister(\gui, \control_change, inst);
+		MyNotificationCenter.unregister(\gui, \control_step, inst);
 		MyNotificationCenter.unregister( \midi, \midi_in, inst);
 	};
 	self.list.free;
@@ -50,6 +58,10 @@ m_init: {
 		| name, val |
 		self.m_active().m_setcontrol_gui(name,val);
 	});
+	MyNotificationCenter.register( \gui, \control_step, this, {
+		| name, button |
+		self.m_active().m_stepcontrol_gui(name,button);
+	});
 	MyNotificationCenter.register( \gui, \lfo_change, this, {
 		| name, val | 
 		self.m_active().m_setlfo_gui(name,val);
@@ -58,6 +70,20 @@ m_init: {
 		| val |
 		self.m_set_mute_ramp_times(val);
 	});
+	MyNotificationCenter.register( \gui, \toggle_sequence, this, {
+		self.m_toggle_sequence();
+	});
+	MyNotificationCenter.register( \gui, \seq_step_time_change, this, {
+		| val |
+		self.m_set_seq_step_time(val);
+	});
+	MyNotificationCenter.register( \gui, \vst_browse, this, {
+		self.vst_controller.browse;
+	});
+	MyNotificationCenter.register( \gui, \vst_gui, this, {
+		self.vst_controller.editor;
+	});
+
 	Log(\multi).debug("init done");
 
 },
@@ -68,11 +94,20 @@ m_start_synths: {
 	self.mixbus = Bus.audio(s,2);
 	self.fxbus = Bus.audio(s,2);
 	self.fx2bus = Bus.audio(s,2);
+	self.fx3bus = Bus.audio(s,2);
 	self.out=Synth(\out, [ \in:self.mixbus , \out: 0, \vol: 1.0, \id: 99 ]);
+	self.fx3=Synth(\vst, [ \in:self.fx3bus, \out: self.mixbus ]);
 	self.fx=Synth(\jpv, [ \in:self.fxbus, \out: self.mixbus ]);
-	self.fx2=Synth(\dubecho, [ \in:self.fx2bus, \out: self.mixbus, \aux: self.fxbus ]);
-
-
+	self.fx2=Synth(\dubecho, [ \in:self.fx2bus, \out: self.mixbus, \aux: self.fxbus, \aux2: self.fx3bus  ]);
+	self.vst_controller=VSTPluginController(self.fx3);
+},
+m_set: {
+	| self, instno, param, val |
+	var inst;
+	inst=self.m_get(instno);
+	if ( inst != nil ) { 
+		inst.m_setcontrol_direct(param,val);
+	};
 },
 m_active: {
 	| self | 
@@ -459,6 +494,31 @@ m_set_mute_ramp_times: {
 		|inst| 
 		inst.m_set_mute_ramp_time();
 	};
+},
+//------------------------------------------------------------------------------------------------------------------------
+m_toggle_sequence: {
+	| self |
+	self.inst_seq = self.inst_seq.not; 
+	Log(\multi).debug("Sequence running %".format(self.inst_seq));
+},
+//------------------------------------------------------------------------------------------------------------------------
+m_set_seq_step_time: {
+	| self,val |
+	Log(\multi).debug("Sequence step time = %".format(val));
+	self.inst_seq_step_time = val; 
+},
+//------------------------------------------------------------------------------------------------------------------------
+m_seq_step: {
+	| self |
+	if ( self.inst_seq ) {
+		Log(\multi).debug("Sequence step");
+		self.m_toggle_solo(self.seq_step);
+		self.seq_step=self.seq_step+1;
+		if ( self.seq_step == self.list.size ) {
+			self.seq_step=0;
+		};
+	};
 }
+//------------------------------------------------------------------------------------------------------------------------
 );
 

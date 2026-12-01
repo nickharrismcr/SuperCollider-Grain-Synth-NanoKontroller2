@@ -26,7 +26,7 @@
 
 	gui.seq_tempo_division=PopUpMenu(gui.win,Rect(1050,380,60,20));
 	gui.seq_tempo_division.items = gui.seq_tempo_divisions;
-	gui.seq_tempo_division.background = Color.black;
+	gui.seq_tempo_division.background = gui.grey;
 	gui.seq_tempo_division.stringColor = Color.white;
 	gui.seq_tempo_division.action={
 		|   view | 
@@ -41,7 +41,7 @@
 	gui.seq_steps.value_(16);
 	gui.seq_steps.clipLo_(1.0);
 	gui.seq_steps.clipHi_(16.0);
-	gui.seq_steps.background = Color.black;
+	gui.seq_steps.background = gui.grey;
 	gui.seq_steps.normalColor = Color.white;
 	gui.seq_steps.action={
 		|   view | 
@@ -50,14 +50,14 @@
 
 	gui.seq_active=Button.new(gui.win,Rect(1170,380,40,20));
 	gui.seq_active.font = Font("Monaco",10);
-	gui.seq_active.states_([[ "Off", Color.white, Color.black ],[ "On", Color.black, Color.white ]]);
+	gui.seq_active.states_([[ "Off", Color.white, gui.grey ],[ "On", gui.grey, Color.white ]]);
 	gui.seq_active.action={
 		gui.multi.m_toggle_seq_active();
 	};
 
 	gui.seq_mode=PopUpMenu(gui.win,Rect(1220,380,80,20));
 	gui.seq_mode.items = [ "step", "random" ];
-	gui.seq_mode.background = Color.black;
+	gui.seq_mode.background = gui.grey;
 	gui.seq_mode.stringColor = Color.white;
 	gui.seq_mode.action={
 		|   view | 
@@ -66,13 +66,13 @@
 
 	gui.seq_latch=Button.new(gui.win,Rect(1320,380,50,20));
 	gui.seq_latch.font = Font("Monaco",10);
-	gui.seq_latch.states_([[ "Latch", Color.white, Color.black ],[ "Latch", Color.black, Color.white ]]);
+	gui.seq_latch.states_([[ "Latch", Color.white, gui.grey ],[ "Latch", gui.grey, Color.white ]]);
 	gui.seq_latch.action={
 		gui.multi.m_toggle_seq_latch();
 	};
 
 	l_ramp_up_label = StaticText.new(gui.win,Rect(1050,725,50,20));
-	l_ramp_up_label.background = Color.black;
+	l_ramp_up_label.background = gui.grey;
 	l_ramp_up_label.stringColor = Color.white;
 	l_ramp_up_label.string = "Ramp up";
 
@@ -89,7 +89,7 @@
 	};
 
 	l_ramp_down_label = StaticText.new(gui.win,Rect(1180,725,50,20));
-	l_ramp_down_label.background = Color.black;
+	l_ramp_down_label.background = gui.grey;
 	l_ramp_down_label.stringColor = Color.white;
 	l_ramp_down_label.string = "Ramp dn";
 

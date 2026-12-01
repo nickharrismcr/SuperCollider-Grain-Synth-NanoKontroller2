@@ -41,4 +41,20 @@
 		MyNotificationCenter.notify(\gui,\gui_sel,4);
 	};
 
+	gui.fx3sel=StaticText.new(gui.win,Rect(655,380,120,20)).background_(gui.darkyellow).stringColor_(Color.black).align_(\center);
+	gui.fx3sel.string_("VST FX");
+	gui.fx3sel.font = Font("Monaco",10);
+	gui.fx3sel.mouseDownAction={
+		|   view,x,y,modifiers,buttonNumber,clickCount | 
+		MyNotificationCenter.notify(\gui,\gui_sel,5);
+	};
+
+	gui.codesel=StaticText.new(gui.win,Rect(778,380,120,20)).background_(Color.blue).stringColor_(Color.black).align_(\center);
+	gui.codesel.string_("Code");
+	gui.codesel.font = Font("Monaco",10);
+	gui.codesel.mouseDownAction={
+		|   view,x,y,modifiers,buttonNumber,clickCount | 
+		MyNotificationCenter.notify(\gui,\gui_sel,6);
+	};
+
 };

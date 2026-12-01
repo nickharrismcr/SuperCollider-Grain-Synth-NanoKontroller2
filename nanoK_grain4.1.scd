@@ -1,5 +1,3 @@
-// TODO
-// debug rand lfo looking like sine
 // =====================================================================================================================
 // GRAIN SYNTH FOR NANOKONTROL 2
 // =====================================================================================================================
@@ -15,7 +13,7 @@
 // KNOBS/SLIDERS : synth controls
 // =====================================================================================================================
 
-
+(
 var f_dump,f_log_level;
 var f_add_synthdefs;
 
@@ -36,7 +34,7 @@ var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
 g_scale = [ 0, 5, 7 ];
-g_logs = [ \gui, \multi, \instrument, \midi, \modulator, \notification ];
+g_logs = [ \gui, \multi, \instrument, \midi, \modulator, \notification, \api ];
 g_log_level = \info;
 g_log_to_file = false;
 g_log_file = "C:/Users/User/Documents/SuperCollider/SC/nanok_grain4.1/SuperCollider-Grain-Synth-NanoKontroller2/debug.txt";
@@ -94,6 +92,8 @@ f_make_instrument=Library.at(\import).("lib/instrument.scd").value;
 f_make_multi=Library.at(\import).("lib/multi.scd").value;
 // gui
 f_make_gui=Library.at(\import).("lib/gui.scd");
+// live coding api
+x = Library.at(\import).("lib/api.scd");
 
 //-------------------------------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------------------------------
@@ -276,8 +276,8 @@ f_set_general_actions={
 				});
 				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 			});
-
 		});
+
 	});
 	MyNotificationCenter.register(\gui,\toggle_play,this,{
 		|  path |
@@ -357,6 +357,15 @@ f_set_general_actions={
 		});
 	});
 
+	MyNotificationCenter.register( \gui,\aux3_change,this,{
+		|  num,val |
+		var inst;
+		inst=g_multi.m_get(num.asInteger);
+		if ((inst!=nil),{
+			inst.m_setaux3(val,true);
+		});
+	});
+
 	MyNotificationCenter.register( \gui,\bpm_change,this,{
 		|  bpm |
 		f_set_sequence_bpm.(bpm);
@@ -392,23 +401,16 @@ f_set_general_actions={
 		|  name,val |
 		var param,mapping;
 
-		if (( g_gui.m_get_mode() == 3 ), {
+		mapping=g_fx2_mappings.m_getbyname(name);
 
-			mapping=g_fx2_mappings.m_getbyname(name);
+		if (( mapping != nil ), {
+			param=mapping[\name];
 
-			if (( mapping != nil ), {
-				param=mapping[\name];
-
-				if (( mapping[\name] != nil ), {
-					mapping.func(val,g_multi.fx2);
-				});
-				MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
+			if (( mapping[\name] != nil ), {
+				mapping.func(val,g_multi.fx2);
 			});
-
+			MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
 		});
-	});
-	MyNotificationCenter.register(\gui,\lfo_change,this,{
-
 	});
 
 };
@@ -507,6 +509,7 @@ f_set_log_to_file.();
 MIDIClient.init;
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
+VSTPlugin.search(s,"C:/Program Files/Native Instruments/VSTPlugins 64 bit");
 
 g_recording = false;
 
@@ -527,6 +530,8 @@ f={
 	g_instrument.m_init(g_gui,g_mappings,g_multi);
 	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
 	g_gui.m_init(g_multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
+	x.minit(g_multi);
+	~x=x;
 	Log(\main).info("Init complete");
 	nil;
 };
@@ -543,7 +548,6 @@ t=TempoClock.new(16.0);
 	g_playing=false;
 	g_multi.m_new_instrument(g_default_soundfile);
 	MyNotificationCenter.notify( \inst, \mixchange,nil);
-	//f_log_level.(\info);
 	t.sched(0,{
 		g_multi.m_tick_seqs();
 		1.0;
@@ -555,12 +559,14 @@ t=TempoClock.new(16.0);
 AppClock.sched(4,{
 
 	g_gui.m_update_gui_sequencer();
-	f_log_level.(\info);
 	g_multi.m_update_modulators();
-	f_log_level.(\debug);
 	0.05;
 });
 
+AppClock.sched(4,{
+	g_multi.m_seq_step();
+	g_multi.inst_seq_step_time;
+});
 
 // handler to update GUI play cursor from position sent from grain Synth
 o=OSCFunc( {
@@ -585,4 +591,4 @@ OSCFunc({
 	}.defer;
 
 },"/level", s.addr);
-
+)

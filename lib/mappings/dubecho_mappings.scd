@@ -103,18 +103,20 @@ Proto({
 			func:{
 				|self,val,inst|
 				inst.set(\auxlevel,val.linlin(0,127,0.0001,1.0));
-
 			}
 	));
 	~mappings.put("SHIFT_1+KNOB_3",
 		(
 			group:3,
 			order:8,
-			name:nil,
+			name:"VST fx send",
 			lastval:0,
 			matched:false,
 			init:0,
-			func:nil
+			func:{
+				|self,val,inst|
+				inst.set(\aux2level,val.linlin(0,127,0.0001,1.0));
+			}
 	));
 	~mappings.put("SHIFT_2+KNOB_3",
 		(

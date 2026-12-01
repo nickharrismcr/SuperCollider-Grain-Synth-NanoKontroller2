@@ -48,7 +48,6 @@
 			var lpfsig, hpfsig,tratemod,panleft,panright, pos_lforand, pos_lfosaw;
 			var ring, ringmix, amplfo,lpflfo, lpff, lag_mute_level, disto_l,disto_r,outmix, sendonesig,sendtwosig;
 
-
 			tratemod=Lag.kr(trate)+LFNoise2.kr(trate).range(0,grate_jit*6);
 			clk = Impulse.kr(tratemod);
 			slowclk = Impulse.kr(5);
@@ -138,6 +137,16 @@
 			Out.ar(out,verb*level);
 	}).add;
 
+
+	SynthDef( \vst,
+		{
+			|in,out|
+			var inp,sig;
+			inp=In.ar(in,2);
+			sig=VSTPlugin.ar(inp,2);
+			Out.ar(out,sig);
+		}).add;
+
 	SynthDef( \jpv,
 		{
 			arg in, out, level=1.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, modDepth= 0.1,
@@ -152,15 +161,16 @@
 
 	SynthDef(\out, {
 
-		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,lpfreq=20000,muteramp=2|
+		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,aux3,aux3lev=0.0,lpfreq=20000,muteramp=2|
 		var inp,nl,nr,bal;
-		var rampvol,rampaux,rampaux2,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
+		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
 		inp=In.ar(in,2)/2 ;
 		rampvol=Lag.kr(vol,muteramp);
 		rampaux=Lag.kr(auxlev,muteramp);
 		rampaux2=Lag.kr(aux2lev,muteramp);
-		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*rampvol;
-		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1)*rampvol;
+		rampaux3=Lag.kr(aux3lev,muteramp);
+		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
+		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		bal=Balance2.ar(nl,nr,pan);
 		lpf=LPF.ar(bal,lpfreq);
 		lev_imp = Impulse.kr(10);
@@ -169,9 +179,11 @@
 		lev_peak=K2A.ar(Peak.ar(nl, lev_delimp).lag(0, 3));
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
-		Out.ar(out,lpf);
+		Out.ar(out,lpf*rampvol);
 		Out.ar(aux,vol*lpf*rampaux);
 		Out.ar(aux2,vol*lpf*rampaux2);
+		Out.ar(aux3,vol*lpf*rampaux3);
+			
 
 	}).add;
 
@@ -212,7 +224,7 @@
 	}).add;
 
 	SynthDef(\dubecho,{
-		|in, out, aux, level=1.0, length = 1.0, fb = 0.8, sep = 0.00012,lpf=5000,hpf=400, auxlevel=0.0 |
+		|in, out, aux, aux2, level=1.0, length = 1.0, fb = 0.8, sep = 0.00012,lpf=5000,hpf=400, auxlevel=0.0, aux2level=0.0 |
 		var lag_length = Lag.kr(length);
 		var input = In.ar(in, 2);
 		var output = input + Fb({
@@ -231,6 +243,7 @@
 		},4.0,lag_length,2);
 		Out.ar(out, output*level*1.5);
 		Out.ar(aux,output*level*1.5*auxlevel);
+		Out.ar(aux2,output*level*1.5*aux2level);
 	}).add;
 
 

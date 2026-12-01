@@ -10,6 +10,7 @@ mixer_levels:nil,
 mixer_pans:nil,
 mixer_auxs:nil,
 mixer_aux2s:nil,
+mixer_aux3s:nil,
 mixer_lpfs:nil,
 bank_items:nil,
 mappings:nil,
@@ -18,13 +19,17 @@ paramsel:nil,
 mixersel:nil,
 fxsel:nil,
 fx2sel:nil,
+fx3sel:nil,
 lfosel:nil,
+codesel:nil,
 parampanel:nil,
 mixerpanel:nil,
 fxparams:nil,
 fxpanel:nil,
-fx2params:nil,
 fx2panel:nil,
+fx3params:nil,
+fx3panel:nil,
+codepanel:nil,
 lfoparams:nil,
 lfopanel:nil,
 sequencer:nil,
@@ -50,6 +55,8 @@ darkblue:Color.new255(0,150,150),
 darkred:Color.new255(100,0,0),
 blue:Color.new255(0,155,255),
 lightblue:Color.new255(0,255,255),
+grey:Color.grey(0.1, 0.9),
+darkyellow:Color.new255(168, 159, 3),
 // construct the gui
 m_init: {
 	|  self, multi,mappings,fx_mappings,fx2_mappings,lfo_mappings | 
@@ -63,9 +70,8 @@ m_init: {
 	var l_ramp_up_label,l_ramp_down_label;
 	 
  
-	self.win = Window.new("NanoKontrol 2 Granulator", Rect(0, 0, 1920, 1080), false).front;
-	self.win.background = Color.grey(0.1, 0.9);
-
+	self.win = Window.new("NanoKontrol 2 Granulator", Rect(0, 0, 1620, 1080), false).front;
+	self.win.background = self.grey; 
 	self.multi=multi;
 	self.params=Dictionary.new();
 	self.fxparams=Dictionary.new();
@@ -97,6 +103,10 @@ m_init: {
 	Library.at(\import).("lib/gui/fx_param.scd").(self,fx_mappings);
 //------------------------------------------------------------------------------------------------------
 	Library.at(\import).("lib/gui/fx2_param.scd").(self,fx2_mappings);
+//------------------------------------------------------------------------------------------------------
+	Library.at(\import).("lib/gui/fx3_param.scd").(self);
+//------------------------------------------------------------------------------------------------------
+	Library.at(\import).("lib/gui/code_param.scd").(self);
 //------------------------------------------------------------------------------------------------------
 	Library.at(\import).("lib/gui/lfo_param.scd").(self,lfo_mappings);
 //------------------------------------------------------------------------------------------------------
@@ -353,6 +363,8 @@ m_show_mixer: {
 		self.fxpanel.visible_(false);
 		self.fx2panel.visible_(false);
 		self.lfopanel.visible_(false);
+		self.fx3panel.visible_(false);
+		self.codepanel.visible_(false);
 
 		switch (self.mode,
 			0, {self.parampanel.visible_(true);},
@@ -360,6 +372,8 @@ m_show_mixer: {
 			2, {self.fxpanel.visible_(true);},
 			3, {self.fx2panel.visible_(true);},
 			4, {self.lfopanel.visible_(true);},
+			5, {self.fx3panel.visible_(true);},
+			6, {self.codepanel.visible_(true);}
 		);
 	}.defer;
 },
@@ -451,6 +465,26 @@ m_update_mixer: {
 				bar.setcolor(Color.gray(0.4));
 			});
 		};
+		self.mixer_aux3s.do {
+
+			|  item,id | 
+			var inst,text,bar;
+
+			inst=self.multi.list.at(id);
+
+			if (( inst != nil ),{
+				# text,bar = item;
+				text.string_("%".format(inst.aux3));
+				bar.updateit(inst.aux3.linlin(0,127,0.0,1.0));
+				bar.setcolor(self.blue);
+				if (( inst.aux3_matched == true ),{
+					bar.setcolor(self.lightblue);
+				});
+			},{
+				# text,bar = item;
+				bar.setcolor(Color.gray(0.4));
+			});
+		};
 		self.mixer_lpfs.do {
 
 			|  item,id | 
@@ -463,9 +497,6 @@ m_update_mixer: {
 				text.string_("%".format(inst.lpfreq));
 				bar.updateit(inst.lpfreq.linlin(0,127,0.0,1.0));
 				bar.setcolor(self.blue);
-				// if (( inst.aux2_matched == true ),{
-				// 	bar.setcolor(self.lightblue);
-				// });
 			},{
 				# text,bar = item;
 				bar.setcolor(Color.gray(0.4));

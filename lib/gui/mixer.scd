@@ -14,8 +14,9 @@
 		|   i | 
 		var l_controller,l_name,l_text,l_item;
 
-		l_panel=CompositeView.new(gui.mixerpanel,Rect(0,0,120,245)).background_(gui.darkblue);
+		l_panel=CompositeView.new(gui.mixerpanel,Rect(0,0,120,300)).background_(gui.darkblue);
 		l_panel.decorator=FlowLayout(l_panel.bounds);
+
 		l_item=StaticText.new(l_panel,110@20 ).background_(Color.green).stringColor_(Color.black).align_(\center);
 		l_item.font = Font("Monaco",10);
 		l_item.string_("Level %".format(i+1));
@@ -80,6 +81,15 @@
 		l_item.updateit(0.0);
 		gui.mixer_aux2s = gui.mixer_aux2s.add([l_text,l_item]);
 
+		l_item=StaticText.new(l_panel,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
+		l_item.font = Font("Monaco",10);
+		l_item.string_("Aux3 send %".format(i+1));
+		l_text=StaticText.new(l_panel,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
+		l_text.string_("0");
+		l_item=gui.m_hbar_proto().copy;
+		l_item.addit(l_panel,Rect(0,0,88,20),"%".format(i),gui.blue,\aux3_change);
+		l_item.updateit(0.0);
+		gui.mixer_aux3s = gui.mixer_aux3s.add([l_text,l_item]);
 
 	};
 };

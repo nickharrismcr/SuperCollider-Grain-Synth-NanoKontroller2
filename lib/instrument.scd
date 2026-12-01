@@ -40,6 +40,8 @@ aux:0,
 aux_matched:false,
 aux2:0,
 aux2_matched:false,
+aux3:0,
+aux3_matched:false,
 lpfreq:127,
 mygui:nil,
 trace:true,
@@ -137,6 +139,35 @@ m_setcontrol_gui: {
 		});
 	});
 },
+m_stepcontrol_gui: {
+
+	|  self,name,button | 
+	var mapping,param,val;
+
+	Log(\instrument).debug("gui stepcontrol % % ".format(name,button));
+
+
+	if ((self.active == true && self.mygui.m_get_mode() == 0 ), {
+		mapping=self.mappings.m_get(name);
+
+		if (( mapping != nil ), {
+			Log(\instrument).debug(" inst id % : % = % => %    ".format(self.id,name,button, mapping[\name]  ));
+			param=mapping[\name];
+			val=mapping[\lastval];
+			if ( (button==0) && (val > 0) ) {
+				val=val-1;
+			};
+			if ( (button==1) && (val < 127) ) {
+				val=val+1;
+			};
+			mapping[\lastval]=val;
+			if (( mapping[\name] != nil ), {
+				mapping.func(val,self);
+			});
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+		});
+	});
+},
 m_setlfo_gui: {
 
 	|  self,name,val | 
@@ -177,6 +208,37 @@ m_add_lfo: {
 		};
 	});
 },
+m_setcontrol_direct: {
+	|self,name,val|
+
+	var control,mapping,param,group;
+
+	Log(\instrument).debug("direct setcontrol % % ".format(name,val));
+
+	control=self.mappings.m_get_param(name); 
+	mapping=self.mappings.m_get(control);
+
+	if ( mapping != nil ) {
+		Log(\instrument).debug(" inst id % : % = % => %    ".format(self.id,name,val, mapping[\name]  ));
+		param=mapping[\name];
+		mapping[\lastval]=val;
+		if (( mapping[\name] != nil ), {
+			mapping.func(val,self);
+		});
+		if (self.active) {
+			MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,val,mapping[\matched]));
+		};
+	} { 
+		mapping=self.lfo_mappings.m_getbyname(name);
+		if ( mapping != nil )  {
+			Log(\instrument).debug("lfo change : mapping % ".format(mapping));
+			param=mapping[\name];
+			mapping[\lastval]=val;
+			self.modulator.m_cc_change(param,val);
+			MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+		};
+	};
+},
 //------------------------------------------------------------------------------------------------------------------------
 // start synths for an instrument
 
@@ -193,6 +255,8 @@ m_start_synths: {
 			\auxlev: 0.0,
 			\aux2: self.multi.fx2bus,
 			\aux2lev: 0.0,
+			\aux3: self.multi.fx3bus,
+			\aux3lev: 0.0,
 			\id:self.id,
 			\muteramp:self.multi.mute_ramp_time
 		]
@@ -232,7 +296,7 @@ m_set_controller_defaults: {
 // set instrument volume
 m_setvol: {
 
-	|  self,val,forced | 
+	|  self,val,forced=false | 
 
 	Log(\instrument).debug("setvol % % ".format(self.id, val));
 	if (( (self.vol_matched == false) && (forced.not)),{
@@ -313,6 +377,23 @@ m_setaux2: {
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
+// set instrument aux3 send
+m_setaux3: {
+
+	|  self,val,forced | 
+
+	Log(\instrument).debug("setaux3 % % ".format(self.id, val));
+	if (( (self.aux3_matched == false ) && (forced.not)) ,{
+		if (( self.aux3 == val ),{
+			self.aux3_matched = true;
+		});
+	},{
+		self.aux3 = val;
+		self.out.set(\aux3lev,self.aux3.linlin(0,127,0.0,1.0 ));
+	});
+	MyNotificationCenter.notify(\inst,\mixchange);
+},
+//------------------------------------------------------------------------------------------------------------------------
 // toggle instrument mute
 m_toggle_mute: {
 	|  self | 
@@ -323,6 +404,8 @@ m_toggle_mute: {
 	});
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
+	self.out.set(\aux2lev,self.mute*self.aux2.linlin(0,127,0.0,1.0 ));
+	self.out.set(\aux3lev,self.mute*self.aux3.linlin(0,127,0.0,1.0 ));
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -337,6 +420,8 @@ m_set_mute: {
 	});
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
+	self.out.set(\aux2lev,self.mute*self.aux2.linlin(0,127,0.0,1.0 ));
+	self.out.set(\aux3lev,self.mute*self.aux3.linlin(0,127,0.0,1.0 ));
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
