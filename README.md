@@ -1,15 +1,504 @@
 # SuperCollider-Grain-Synth-NanoKontroller2
 
-8 part sample based granular synth with Nanokontroller2 interface.
+An 8 part granular synth written in SuperCollider. Each part plays grains from a sample, with its own filters, distortion, ring modulation, delay, reverb, LFOs, scenes and step sequencer. The parts share a mixer, a reverb, an echo and a VST effect. Play it from its window, from live code, or (once [turned on](#nanokontrol2)) from a Korg nanoKONTROL2.
 
-NVIM cheat sheet:
+It is developed and tested on Windows 10 with SuperCollider 3.13.
 
-\st start SC
-F1 boot server
-ctrl-e evaluate block
-F12 send stop (.) 
+- [What it does](#what-it-does)
+- [Installation](#installation)
+- [Starting and stopping](#starting-and-stopping)
+- [Neovim cheat sheet](#neovim-cheat-sheet)
+- [Using the synth](#using-the-synth)
+- [Instrument parameters](#instrument-parameters)
+- [Patches](#patches)
+- [Live coding](#live-coding)
+- [nanoKONTROL2](#nanokontrol2)
+- [Settings](#settings)
+- [Troubleshooting](#troubleshooting)
+- [Known problems](#known-problems)
+- [Files](#files)
 
-alt-L  clear post window 
+## What it does
 
-gt next tab
+- Up to 8 instruments, each with its own sample
+- 16 scenes per instrument, to store and recall its sound
+- A 16 step sequencer per instrument that plays its scenes
+- 6 LFOs per instrument, each able to move any instrument parameter
+- Mixer with level, low pass filter, pan, mute, solo and three effect sends
+- Patches that save everything except the Code tab
+- Recording to disk, and playing a sound file along with the instruments
+- Patterns that control any parameter, written in the app or your editor
 
+This is how the sound gets to the output:
+
+```mermaid
+flowchart LR
+    subgraph inst [each instrument]
+        grain[Grains] --> strip[Channel: level, pan, LPF]
+        grain -- delay send --> delay[Delay] --> strip
+        grain -- reverb send --> rev[Reverb] --> strip
+    end
+    strip --> out[Output]
+    strip -- Rev send --> jpv[Shared reverb] --> out
+    strip -- Echo send --> echo[Shared echo] --> out
+    strip -- VST send --> vst[VST effect] --> out
+    echo -- rev send --> jpv
+    echo -- VST fx send --> vst
+    jpv -- VST fx send --> vst
+```
+
+## Installation
+
+The instructions are for Windows. In the paths below, `%LOCALAPPDATA%` is usually `C:\Users\<you>\AppData\Local`. Paste it into the File Explorer address bar as it is.
+
+| What | Needed for | Required? |
+|---|---|---|
+| [SuperCollider 3.13](https://github.com/supercollider/supercollider/releases/tag/Version-3.13.0) | everything | yes |
+| [Git](https://git-scm.com/download/win) | installing quarks | yes |
+| [sc3-plugins](https://github.com/supercollider/sc3-plugins/releases/tag/Version-3.13.0) | grains, shared reverb, ring modulation (`TGrains2`, `JPverb`, `Greyhole`, `DiodeRingMod`) | yes |
+| [VSTPlugin](https://git.iem.at/pd/vstplugin/-/releases) | VST effect. The app won't start without it, even if you have no VSTs | yes |
+| Quarks: `Log`, `Feedback`, `ddwPrototype` | logging, shared echo, parameter mappings | yes |
+| `MyNotificationCenter.sc` | messages between parts of the app (code in step 4) | yes |
+| [Neovim](https://neovim.io) with [scnvim](https://github.com/davidgranstrom/scnvim) | editing and running | no, the SuperCollider IDE works too |
+| Korg nanoKONTROL2 | hardware control | no |
+
+### 1. SuperCollider and the app
+
+Install SuperCollider and Git, then get the app:
+
+```
+git clone https://github.com/nickharrismcr/SuperCollider-Grain-Synth-NanoKontroller2.git
+```
+
+### 2. Extensions
+
+Make the folder `%LOCALAPPDATA%\SuperCollider\Extensions` if it isn't there. Then:
+
+1. **sc3-plugins:** download the Windows 64 bit zip and copy its `SC3plugins` folder into `Extensions`.
+2. **VSTPlugin:** download the SuperCollider Windows zip and copy its `VSTPlugin` folder into `Extensions`.
+
+### 3. Quarks
+
+Open the SuperCollider IDE and run each of these with Ctrl+Enter:
+
+```supercollider
+Quarks.install("Log");
+Quarks.install("Feedback");
+Quarks.install("ddwPrototype");
+```
+
+The other quarks they depend on are installed automatically: `Singleton`, `WindowViewRecall` and `Collapse` for `Log`, and `ddwCommon` and `crucial-library` for `ddwPrototype`.
+
+### 4. MyNotificationCenter
+
+Save this as `%LOCALAPPDATA%\SuperCollider\Extensions\MyNotificationCenter.sc`:
+
+```supercollider
+MyNotificationCenter : NotificationCenter {
+
+	*notify { arg object, message, args;
+		Log(\notification).debug("% % %".format(object,message,args));
+		registrations.at(object,message).copy.do({ arg function;
+			function.valueArray(args)
+		})
+	}
+}
+```
+
+### 5. Startup file
+
+Put this in `%LOCALAPPDATA%\SuperCollider\startup.scd`:
+
+```supercollider
+// memory for the delays and reverbs
+Server.local.options.memSize = 64000;
+
+// your audio device. leave this out to use the default one
+// Server.local.options.device = "KORG Basic Audio";
+
+// lets Neovim find the server, not needed for the IDE
+if (\SCNvim.asClass.notNil) {
+	Server.program = "C:\\PROGRA~1\\SuperCollider-3.13.0\\scsynth.exe"
+}
+```
+
+To see the names of your audio devices, run `ServerOptions.devices`.
+
+### 6. Edit the main script
+
+In `nanoK_grain4.1.scd`:
+
+1. **Remove the line `Event.strict = true;`**, or put `//` in front of it. A standard SuperCollider doesn't understand it and stops there with `Message 'strict_' not understood`. (It makes mistyped method names give an error, and needs a [change to SuperCollider itself](#strict-mode).)
+2. **Set your VST folder** in the line that starts `VSTPlugin.search`.
+
+There is no need to set a sample: if the default one isn't there, the app asks for one and remembers it.
+
+### 7. Check it
+
+Restart the SuperCollider IDE, or recompile with Ctrl+Shift+L, and run this:
+
+```supercollider
+[\Log, \Fb, \Proto, \MyNotificationCenter, \VSTPluginController, \TGrains2, \JPverb, \Greyhole, \DiodeRingMod].reject { |c| c.asClass.notNil }.postln;
+```
+
+It lists anything that's missing, so you want to see `[  ]`.
+
+### 8. Neovim (optional)
+
+1. Install [Neovim](https://neovim.io) and [vim-plug](https://github.com/junegunn/vim-plug).
+2. Put this in `%LOCALAPPDATA%\nvim\init.vim`:
+
+   ```vim
+   call plug#begin()
+   Plug 'davidgranstrom/scnvim'
+   Plug 'preservim/nerdtree'
+   call plug#end()
+
+   lua << EOF
+   local scnvim = require('scnvim')
+   local map = scnvim.map
+   local map_expr = scnvim.map_expr
+
+   scnvim.setup({
+     keymaps = {
+       ['<M-e>'] = map('editor.send_line', {'i', 'n'}),
+       ['<C-e>'] = {
+         map('editor.send_block', {'i', 'n'}),
+         map('editor.send_selection', 'x'),
+       },
+       ['<CR>'] = map('postwin.toggle'),
+       ['<M-CR>'] = map('postwin.toggle', 'i'),
+       ['<M-L>'] = map('postwin.clear', {'n', 'i'}),
+       ['<C-k>'] = map('signature.show', {'n', 'i'}),
+       ['<F12>'] = map('sclang.hard_stop', {'n', 'x', 'i'}),
+       ['<leader>st'] = map('sclang.start'),
+       ['<leader>sk'] = map('sclang.recompile'),
+       ['<F1>'] = map_expr('s.boot'),
+       ['<F2>'] = map_expr('s.meter'),
+     },
+     sclang = {
+       cmd = 'C:/Program Files/SuperCollider-3.13.0/sclang.exe'
+     },
+   })
+   EOF
+
+   autocmd VimEnter * NERDTree
+   set tabstop=4
+   set shiftwidth=4
+   ```
+
+3. Start Neovim, run `:PlugInstall`, and restart it. It shows an error about `scnvim` until you've done this.
+4. Open a `.scd` file and run `:checkhealth scnvim`.
+5. For syntax colours, start SuperCollider with `\st`, then run `:SCNvimGenerateAssets`.
+
+## Starting and stopping
+
+| Step | Neovim | SuperCollider IDE |
+|---|---|---|
+| 1. Open `nanoK_grain4.1.scd` | `nvim nanoK_grain4.1.scd` | File > Open |
+| 2. Start SuperCollider | `\st` | already running |
+| 3. Boot the server, and wait until it's ready | `F1` | Ctrl+B |
+| 4. Put the cursor inside the big `( ... )` block and run it | `Ctrl-e` | Ctrl+Enter |
+| Stop | `F12` | Ctrl+. |
+
+The window opens after a second or so, and the first instrument starts a few seconds later. The first time, a dialog may ask you to choose a sample.
+
+Stopping ends all sound and closes the window, so **save your patch first**. To start again, run the block again. The server doesn't need booting again.
+
+## Neovim cheat sheet
+
+`\` is the leader key. The SuperCollider keys only work in `.scd` and `.sc` files.
+
+**SuperCollider**
+
+| Key | Does |
+|---|---|
+| `\st` | start SuperCollider |
+| `F1` | boot the server |
+| `Ctrl-e` | run the block the cursor is in (or the selection, in visual mode) |
+| `Alt-e` | run the current line |
+| `F12` | stop everything |
+| `F2` | show the server's level meters |
+| `\sk` | recompile, after adding quarks or extensions |
+| `Enter` | show or hide the post window |
+| `Alt-Enter` | the same, in insert mode |
+| `Alt-Shift-l` | clear the post window |
+| `Ctrl-k` | show the arguments of the method under the cursor |
+| `K` | help for the word under the cursor |
+| `:SCNvimStop` | quit SuperCollider |
+
+**Files, windows and tabs**
+
+| Key | Does |
+|---|---|
+| `:w` | save |
+| `:e` | reload the file after it was changed elsewhere |
+| `:e!` | reload it and throw away your own changes |
+| `:checktime` | reload every open file that was changed elsewhere |
+| `gt` / `gT` | next / previous tab |
+| `Ctrl-w w` | next window |
+| `Ctrl-w h j k l` | window to the left / below / above / right |
+| `:NERDTreeToggle` | show or hide the file list |
+| `o` or `Enter` | (in the file list) open a file |
+| `t` | (in the file list) open a file in a new tab |
+| `u` / `Ctrl-r` | undo / redo |
+| `/text` then `n` / `N` | search, next / previous match |
+| `:qa` | quit |
+
+Files in `lib/` are read from disk each time you run the main block. After changing one, save it, then stop and run the block again.
+
+## Using the synth
+
+Hold the mouse over any control to see what it does. All values go from 0 to 127. Drag along a bar to change it.
+
+### Top of the window
+
+| Control | Does |
+|---|---|
+| **inst 1-8** | Click to select an instrument, right click to mute, Ctrl + right click to solo. Click the first empty one to add an instrument, starting with the current one's sample and sound |
+| **scene 1-16** | Right click to store the current sound, click to recall it. Scenes don't change the instrument's level |
+| **Sequence**, **Step Time** | Solo each instrument in turn, and how many seconds to stay on each. When you turn it off, the last one stays soloed: Ctrl + right click it to hear the others again |
+| **Mute Ramp Time** | Fade time in seconds for mutes, solos and level changes |
+| **BPM** | Tempo of the step sequencers |
+
+The waveform shows the selected instrument's sample, the part of it being used, and where it is playing.
+
+### Tabs
+
+| Tab | What's on it |
+|---|---|
+| **Instrument** | The selected instrument's sound: see [Instrument parameters](#instrument-parameters). Click a number to step down, right click to step up |
+| **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo |
+| **Reverb** | The shared reverb, and the volume of the Play button's file |
+| **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
+| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level |
+| **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
+| **Code** | [Live coding](#live-coding) |
+
+To hear a shared effect, turn up an instrument's send to it on the Mixer tab.
+
+### Step sequencer
+
+Each instrument has its own, shown on the right. It plays the instrument's scenes.
+
+1. Store some scenes.
+2. Click squares in the grid. Columns are steps and rows are scenes: the first row is scene 1. A step can play one scene, and only stored scenes can be used.
+3. Press **Off**, so that it says **On**.
+
+| Control | Does |
+|---|---|
+| Length menu | Length of a step. A step of `1` lasts 30 / BPM seconds, for example half a second at 60 BPM |
+| Number | How many steps to play, 1 to 16 |
+| **Off / On** | Turns this instrument's sequencer on or off |
+| **step / random** | Play the steps in order, or at random |
+| **Latch** | On: the sound carries on through empty steps. Off: empty steps are silent |
+| **Ramp up**, **Ramp dn** | Fade times for when empty steps are silent |
+
+### Buttons
+
+| Button | Does |
+|---|---|
+| **Play** | Plays a stereo sound file along with the instruments |
+| **Random** | Randomizes the selected instrument's sound |
+| **Save**, **Load** | [Patches](#patches) |
+| **New Sample** | Loads another sample into the selected instrument, and resets its sound. Mono or stereo |
+| **Record** | Records the output, usually to `Documents\SuperCollider\Recordings` |
+| **Reset** | Removes all the instruments and starts again with the default sample |
+
+## Instrument parameters
+
+The names are the ones to use in live code. The columns show which nanoKONTROL2 control sets each one, alone or with REW or FF held down.
+
+| Control | Alone | + REW | + FF |
+|---|---|---|---|
+| Knob 1 | `master vol` | `lpf` | `hpf` |
+| Knob 2 | `grain rate` | `grain rate jitter` | `distortion` |
+| Knob 3 | `pitch` | `pitch jitter` | `fine pitch` |
+| Knob 4 | `position` | `fine position` | |
+| Knob 5 | `grain duration` | `grain attack` | `grain release` |
+| Knob 6 | `volume` | `ring lev` | `ring freq` |
+| Knob 7 | `delay send` | `delay mod` | `del mod rate` |
+| Knob 8 | `reverb send` | `reverb time` | `reverb damp` |
+| Slider 1 | `amp LFO level` | `amp LFO rate` | `amp LFO shape` |
+| Slider 2 | `posn lfo level` | `posn lfo rate` | `posn lfo shape` |
+| Slider 3 | `lpf lfo level` | `lpf lfo rate` | `lpf lfo shape` |
+| Slider 4 | `scan rate` | `scan shape` | `scan width` |
+| Slider 5 | `duration jitter` | `pan jitter` | |
+| Slider 7 | `delay time` | `delay repeats` | |
+
+Good ones to start with:
+
+- **position** chooses which part of the sample you hear, and **scan width** and **scan rate** sweep through it.
+- **grain rate** and **grain duration** set the texture, from separate clicks to a smooth drone.
+- **pitch** moves in steps of a scale (see [Settings](#settings)).
+- The **jitter** parameters add randomness.
+
+`volume` is the dry sound only, so turning it down leaves just the delay and reverb. `master vol` is the whole instrument, and is the same as its level in the mixer.
+
+## Patches
+
+**Save** stores all the instruments with their samples, scenes, sequences, LFOs and mixer settings, plus the shared effects, the tempo and the VST effect. It doesn't store the Code tab.
+
+- **The sample itself isn't saved, only its location.** Keep samples where they are.
+- **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together.
+- **Loading replaces all the current instruments.** If one of the patch's samples is missing, loading stops there, and the instruments you had are gone.
+- Patches from older versions still load.
+
+The file format is described above `m_save_patch` in `lib/multi.scd`.
+
+## Live coding
+
+With the synth running, you can control it with patterns, from your editor or the Code tab. There are examples in `live/`.
+
+**Instruments are numbered from 0 in code**, so `inst: 0` is the one called inst 1 in the window.
+
+### Simple patterns
+
+```supercollider
+// name, instrument, parameter, values, seconds between them
+x.mpat(\first, 0, "lpf", Pseq([0, 50, 100], inf), 1);
+
+x.mstop(\first);   // stop it
+x.mstart(\first);  // start it again
+x.mstopall;        // stop all of them
+x.mlist;           // names of the patterns
+```
+
+Running `x.mpat` again with the same name replaces the pattern. To set something just once:
+
+```supercollider
+x.mset(0, "position", 64);
+```
+
+### Events
+
+These event types work with `Pbind` and the rest of SuperCollider's patterns:
+
+| Type | Sets | Keys |
+|---|---|---|
+| `\mset` | an instrument parameter | `inst`, `param`, `val` |
+| `\mpan` | pan | `inst`, `val` |
+| `\maux` | reverb send | `inst`, `val` |
+| `\maux2` | echo send | `inst`, `val` |
+| `\maux3` | VST send | `inst`, `val` |
+| `\mfx2` | a shared echo parameter | `param`, `val` |
+| `\msolo` | solo. The same instrument again turns it off | `inst` |
+
+```supercollider
+(
+Pdef(\pos, Pbind(
+	\type, \mset,
+	\inst, 0,
+	\param, "position",
+	\val, Pwhite(10, 110, inf),
+	\dur, Prand([1, 2, 4], inf)
+)).play;
+)
+
+Pdef(\pos).stop;
+```
+
+For `param`, use:
+
+- **`\mset`:** any name in [Instrument parameters](#instrument-parameters), or an LFO setting. `lfo1par` is LFO 1's parameter, and `lfo1wave` (`"sine"`, `"ramp up"`, `"ramp down"`, `"rand"` or `"snh"`), `lfo1rate` and `lfo1lev` are its other settings. The rest are `lfo2par` to `lfo6lev`.
+- **`\mfx2`:** `FX level`, `length`, `lpf`, `feedback`, `sep`, `hpf`, `rev send` or `VST fx send`.
+
+**Don't use the variables `s`, `t`, `x`, `o` or `f` in your own code.** The app uses them, and changing `t`, for example, breaks the BPM control. Names that start with `~` are safe, apart from `~x`.
+
+### Code tab
+
+**Run** runs the code in the window, **Clear** goes back to the example, **Reset** stops the `x.mpat` patterns, and **Load** gets code from a file. The small squares store pieces of code: right click to store, click to get it back. They last until you stop the app.
+
+## nanoKONTROL2
+
+**Control from the nanoKONTROL2 is currently turned off.** To turn it on, remove the `//` from this line in `nanoK_grain4.1.scd`, and plug it in before starting SuperCollider:
+
+```supercollider
+//g_midi.m_update(p_val,p_num,p_chan,p_src);
+```
+
+The knobs and sliders then change the selected instrument, as shown in [Instrument parameters](#instrument-parameters), while the Instrument tab is showing. A control does nothing until you move it to the parameter's current value, so the sound doesn't jump. Its number turns bright green when it has taken over.
+
+These are written but don't work at the moment (see [Known problems](#known-problems)):
+
+| Control | Does |
+|---|---|
+| S buttons | select instrument |
+| M buttons | mute (+ REW: solo) |
+| R buttons | recall scene (+ REW: store scene) |
+| CYCLE | switch between the Instrument, Mixer and Reverb tabs |
+| SET | new instrument |
+| marker `<` and `>` | previous and next instrument |
+| Knobs and sliders, on the Mixer tab | pan (+ REW: reverb send) and level |
+| Knobs, on the Reverb and Echo tabs | effect settings |
+
+## Settings
+
+These are near the top of `nanoK_grain4.1.scd`:
+
+| Setting | Does |
+|---|---|
+| `g_default_soundfile` | Sample to start with. If you choose another when asked, that is saved in `default_sample.txt` and used instead. Delete that file to go back |
+| `g_scale` | Notes that `pitch` can use, in semitones. `[0, 5, 7]` is root, fourth and fifth |
+| `g_log_level` | How much to log: `\error`, `\warning`, `\info` or `\debug` |
+| `g_log_to_file`, `g_log_file` | Log to a file instead of the post window, and where it is |
+
+The VST folder is further down, in the line that starts `VSTPlugin.search`.
+
+### Strict mode
+
+Optional, and only useful if you're changing the code. `Event.strict = true` gives an error when the code calls a method that doesn't exist, instead of ignoring it. It needs two changes to the `IdentityDictionary` class, in `SCClassLibrary\Common\Collections\Dictionary.sc` where SuperCollider is installed. Add this at the top of the class:
+
+```supercollider
+	classvar <>strict = false;
+```
+
+Then, in its `doesNotUnderstand` method, add this just before `^nil`:
+
+```supercollider
+			if ( selector.asString.beginsWith("m_") && strict) {
+				"Method [%] not understood by identity dictionary.".format(selector.asCompileString).throw;
+			};
+```
+
+## Troubleshooting
+
+| Problem | Try |
+|---|---|
+| `Message 'strict_' not understood` | Do [step 6](#6-edit-the-main-script) of the installation |
+| `Class not defined` | Something isn't installed: [step 7](#7-check-it) shows what |
+| SuperCollider won't compile after installing a quark | Check that the quarks it depends on were installed too: `Quarks.gui` |
+| `Server is not running` | Boot the server, wait until it's ready, and run the block again |
+| The server won't boot | Check the audio device and the path to `scsynth.exe` in `startup.scd` |
+| `alloc failed` | Increase `memSize` in `startup.scd`, and reboot the server |
+| No sound | Check the instrument isn't muted, and that its level is up in the Mixer |
+| Nothing from the reverb, echo or VST | Turn up the instrument's send on the Mixer tab |
+| No VSTs in the list | Check the folder in the `VSTPlugin.search` line |
+| The window doesn't fit | It's 1620 x 1080, and can't be resized |
+| Anything else | Set `g_log_level` to `\debug`, run the block again, and look in the post window |
+
+## Known problems
+
+- **nanoKONTROL2 buttons, Mixer and effects:** they do nothing even when MIDI is turned on, because `lib/multi.scd` replaces their event handler.
+- **BPM at startup:** the box says 60, but the sequencers run at 30 until you change it.
+- **Mute Ramp Time at startup:** the box says 1, but it's 2 until you change it.
+- **Code tab:** there are 64 squares, but the last 14 can't store anything.
+- **`live/lambda_par3.scd`:** it sets a parameter called `vol`, which doesn't exist. It should be `volume`.
+- **`live/lfo.scd`:** it uses the variable `t`, which breaks the BPM control.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `nanoK_grain4.1.scd` | Main script: the one to run |
+| `lib/multi.scd` | The set of instruments, shared effects and patches |
+| `lib/instrument.scd` | One instrument |
+| `lib/modulator.scd` | LFOs |
+| `lib/add_synthdefs.scd` | The sounds and effects themselves |
+| `lib/mappings/` | Parameters, their ranges and nanoKONTROL2 controls |
+| `lib/gui.scd`, `lib/gui/` | The window |
+| `lib/midi_handler.scd` | nanoKONTROL2 input |
+| `lib/api.scd` | Live coding |
+| `live/` | Live coding examples |
+| `tools/` | Scripts used in development |
+| `CLAUDE.md` | Notes on how the code works |

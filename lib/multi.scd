@@ -681,13 +681,14 @@ m_set_seq_step_time: {
 //------------------------------------------------------------------------------------------------------------------------
 m_seq_step: {
 	| self |
-	if ( self.inst_seq ) {
-		Log(\multi).debug("Sequence step");
-		self.m_toggle_solo(self.seq_step);
-		self.seq_step=self.seq_step+1;
-		if ( self.seq_step == self.list.size ) {
-			self.seq_step=0;
-		};
+	if ( self.inst_seq && (self.list.size > 0) ) {
+		// there can be fewer instruments than last time, after a reset or patch load
+		if ( self.inst_seq_step >= self.list.size ) { self.inst_seq_step=0; };
+		Log(\multi).debug("Sequence step %",self.inst_seq_step);
+		// clear this so that an instrument that's already soloed stays soloed
+		self.soloed = -1;
+		self.m_toggle_solo(self.inst_seq_step);
+		self.inst_seq_step=self.inst_seq_step+1;
 	};
 }
 //------------------------------------------------------------------------------------------------------------------------

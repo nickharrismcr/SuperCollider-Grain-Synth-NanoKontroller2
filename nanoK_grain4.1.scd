@@ -606,7 +606,8 @@ AppClock.sched(4,{
 
 AppClock.sched(4,{
 	g_multi.m_seq_step();
-	g_multi.inst_seq_step_time;
+	// a step time of 0 would never return from this clock
+	g_multi.inst_seq_step_time.max(0.1);
 });
 
 // handler to update GUI play cursor from position sent from grain Synth
