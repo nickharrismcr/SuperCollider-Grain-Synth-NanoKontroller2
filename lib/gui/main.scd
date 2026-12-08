@@ -43,7 +43,7 @@
 	l_save_patch_button=Button.new(gui.win,Rect(230,760,70,20));
 	l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
 	l_save_patch_button.font = Font("Monaco",10);
-	l_save_patch_button.toolTip_("Save all instruments, scenes and sequences to a patch file.\nMixer, effect and LFO settings are not saved");
+	l_save_patch_button.toolTip_("Save everything except the Code tab to a patch file:\ninstruments, scenes, sequences, mixer, effects and LFOs");
 	l_save_patch_button.action={
 		|view|
 		FileDialog.new({ |paths|
@@ -85,7 +85,11 @@
 		FileDialog.new({ |paths|
             var l_inst;
 			l_inst=gui.multi.m_active();
-			l_inst.m_replace_soundfile(paths[0]);
+			if ( l_inst != nil ) {
+				l_inst.m_replace_soundfile(paths[0]);
+			} {
+				MyNotificationCenter.notify(\gui,\first_sample,Array.with(paths[0]));
+			};
 		},
 		nil,
 		0,
@@ -120,6 +124,7 @@
 	l_bpm_label.string = "BPM";
 
 	l_bpm = NumberBox.new(gui.win,Rect(1120,5,40,20));
+	gui.bpm_box=l_bpm;
 	l_bpm.step_(1);
 	l_bpm.value_(60.0);
 	l_bpm.background = gui.darkblue;
@@ -137,6 +142,7 @@
 	l_ramp_time_label.string = "Mute Ramp Time";
 
 	l_ramp_time = NumberBox.new(gui.win,Rect(950,5,40,20));
+	gui.mute_ramp_box=l_ramp_time;
 	l_ramp_time.step_(1);
 	l_ramp_time.scroll_step_(1);
 	l_ramp_time.value_(1);
@@ -167,6 +173,7 @@
 	l_sequence_insts_time_label.string = "Step Time";
 
 	l_sequence_insts_time=NumberBox.new(gui.win,Rect(580,5,70,20));
+	gui.seq_step_time_box=l_sequence_insts_time;
 	l_sequence_insts_time.step_(1);
 	l_sequence_insts_time.scroll_step_(1);
 	l_sequence_insts_time.value_(1);

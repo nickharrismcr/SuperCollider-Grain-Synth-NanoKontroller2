@@ -19,6 +19,13 @@ out:nil,
 fx:nil,
 fx2:nil,
 fx3:nil,
+fx_mappings:nil,
+fx2_mappings:nil,
+// fx params that have been changed, name -> 0-127 value
+fx_params:nil,
+fx2_params:nil,
+// equivalent to the sequencer clock's starting tempo
+bpm:30.0,
 trace:true,
 mute_ramp_time:2.0,
 inst_seq:false,
@@ -48,6 +55,8 @@ m_init: {
 	self.lfo_mappings=lfo_mappings;
 	if ((self.proto==nil), { self.proto=proto; });
 	self.inst_count=0;
+	if ((self.fx_params==nil), { self.fx_params=Dictionary.new(); });
+	if ((self.fx2_params==nil), { self.fx2_params=Dictionary.new(); });
 
 	// wire MIDI cc change to instrument control change
 	MyNotificationCenter.register( \midi, \midi_in, this, {
@@ -97,11 +106,57 @@ m_start_synths: {
 	self.fx3bus = Bus.audio(s,2);
 	self.out=Synth(\out, [ \in:self.mixbus , \out: 0, \vol: 1.0, \id: 99 ]);
 	self.fx3=Synth(\vst, [ \in:self.fx3bus, \out: self.mixbus ]);
-	self.fx=Synth(\jpv, [ \in:self.fxbus, \out: self.mixbus, \aux: self.fx3bus ]);
-	self.fx2=Synth(\dubecho, [ \in:self.fx2bus, \out: self.mixbus, \aux: self.fxbus, \aux2: self.fx3bus  ]);
+	self.fx=Synth(\jpv, self.m_fx_args());
+	self.fx2=Synth(\dubecho, self.m_fx2_args());
 	self.vst_controller=VSTPluginController(self.fx3);
 	Log(\multi).debug("buses: mix % fx % fx2 % fx3 %",self.mixbus.index,self.fxbus.index,self.fx2bus.index,self.fx3bus.index);
 	Log(\multi).debug("nodes: out % fx % fx2 % fx3 %",self.out.nodeID,self.fx.nodeID,self.fx2.nodeID,self.fx3.nodeID);
+},
+m_fx_args: {
+	| self |
+	[ \in:self.fxbus, \out: self.mixbus, \aux: self.fx3bus ];
+},
+m_fx2_args: {
+	| self |
+	[ \in:self.fx2bus, \out: self.mixbus, \aux: self.fxbus, \aux2: self.fx3bus ];
+},
+//------------------------------------------------------------------------------------------------------------------------
+// set a param of a global fx ( which = \fx or \fx2 )
+m_set_fx: {
+	| self,which,name,val |
+	var mapping;
+
+	mapping=if ( which == \fx ) { self.fx_mappings.m_getbyname(name) } { self.fx2_mappings.m_getbyname(name) };
+	if ( (mapping != nil) and: { mapping[\name] != nil } ) {
+		if ( which == \fx ) {
+			mapping.func(val,self.fx);
+			self.fx_params.put(name,val);
+		} {
+			mapping.func(val,self.fx2);
+			self.fx2_params.put(name,val);
+		};
+		MyNotificationCenter.notify(which,\cc_change,Array.with(name,val,mapping[\matched]));
+	} {
+		Log(\multi).warning("Unknown % param [%]",which,name);
+	};
+},
+//------------------------------------------------------------------------------------------------------------------------
+// put the global fx back to their starting state
+m_reset_fx: {
+	| self |
+
+	self.fx_params.keysDo {
+		| name |
+		MyNotificationCenter.notify(\fx,\cc_change,Array.with(name,self.fx_mappings.m_getbyname(name)[\init],false));
+	};
+	self.fx2_params.keysDo {
+		| name |
+		MyNotificationCenter.notify(\fx2,\cc_change,Array.with(name,self.fx2_mappings.m_getbyname(name)[\init],false));
+	};
+	self.fx_params=Dictionary.new();
+	self.fx2_params=Dictionary.new();
+	self.fx=Synth.replace(self.fx,\jpv,self.m_fx_args());
+	self.fx2=Synth.replace(self.fx2,\dubecho,self.m_fx2_args());
 },
 m_set: {
 	| self, instno, param, val |
@@ -380,7 +435,23 @@ m_randomize_active: {
 	};
 },
 //------------------------------------------------------------------------------------------------------------------------
-// save patch (all instruments/scenes)
+/* save patch. csv, lines start with :
+
+	# : global setting ( name, value )
+	& : global fx param ( fx or fx2, name, value )
+	* : new instrument ( inst no, sample ), following lines apply to it
+	+ : param ( inst no, control, value )
+	@ : end of params
+	= : scene param ( inst no, scene no, control, value )
+	: : sequencer mode ( inst no, mode )
+	? : sequencer latch ( inst no, true/false )
+	! : sequencer step ( inst no, row, column, true/false )
+	$ : mixer / sequencer setting ( inst no, name, value )
+	~ : lfo setting ( inst no, name, value )
+
+	patches from before version 2 have no # & $ or ~ lines.
+	if a vst is loaded its settings go in a second file, <patch name>.vst
+*/
 m_save_patch: {
 
 	| self,filename | 
@@ -389,7 +460,24 @@ m_save_patch: {
 	patchfile=File(filename,"w");
 	if ( patchfile.isOpen.not ) { Log(\multi).error("Could not open % to save patch",filename); };
 
-	self.m_store_active_parameters();
+	// inactive instruments can have been changed by live code
+	self.list.do { | inst | inst.m_store_parameters(); };
+
+	patchfile.write("#,version,2\n");
+	patchfile.write("#,bpm,%\n".format(self.bpm));
+	patchfile.write("#,mute_ramp_time,%\n".format(self.mute_ramp_time));
+	patchfile.write("#,seq_step_time,%\n".format(self.inst_seq_step_time));
+	patchfile.write("#,soloed,%\n".format(self.soloed));
+	patchfile.write("#,active,%\n".format(self.active));
+	self.fx_params.keysValuesDo { | name,val | patchfile.write("&,fx,%,%\n".format(name,val)); };
+	self.fx2_params.keysValuesDo { | name,val | patchfile.write("&,fx2,%,%\n".format(name,val)); };
+	if ( (self.vst_controller != nil) and: { self.vst_controller.isOpen } ) {
+		patchfile.write("#,vst,%\n".format(self.vst_controller.info.key));
+		self.vst_controller.writeProgram(filename++".vst",{
+			| vst,ok |
+			if ( ok.not ) { Log(\multi).error("Could not save VST settings to %",filename++".vst"); };
+		});
+	};
 	self.list.do {
 		| inst,inst_index | 
 		patchfile.write("*,%,%\n".format(inst_index,inst.soundfilename));
@@ -418,6 +506,14 @@ m_save_patch: {
 				patchfile.write("!,%,%,%,%\n".format(inst_index,irow,col,val));
 			};
 		};
+		inst.m_patch_settings().do {
+			| setting |
+			patchfile.write("$,%,%,%\n".format(inst_index,setting[0],setting[1]));
+		};
+		inst.modulator.settings.keysValuesDo {
+			| name,val |
+			patchfile.write("~,%,%,%\n".format(inst_index,name,val));
+		};
 	};
 	patchfile.close;
 	Log(\multi).info("Saved patch % (% instrument(s))",filename,self.list.size);
@@ -427,7 +523,7 @@ m_save_patch: {
 m_load_patch: {
 
 	| self,path | 
-	var patch, inst;
+	var patch, inst, version, active, soloed, vst;
 
 	Log(\multi).info("Loading patch %",path);
 
@@ -490,9 +586,64 @@ m_load_patch: {
 		if (( line[0]=="?"),{
 			inst.seq_latch=(line[2]=="true");
 		});
+		if (( line[0]=="#"),{
+			switch ( line[1].asSymbol,
+				\version, { version=line[2].asInteger; self.m_reset_fx(); },
+				\bpm, { MyNotificationCenter.notify(\gui,\bpm_change,Array.with(line[2].asFloat)); },
+				\mute_ramp_time, { self.m_set_mute_ramp_times(line[2].asFloat); },
+				\seq_step_time, { self.m_set_seq_step_time(line[2].asFloat); },
+				\soloed, { soloed=line[2].asInteger; },
+				\active, { active=line[2].asInteger; },
+				\vst, { vst=line[2]; }
+			);
+		});
+		if (( line[0]=="&"),{
+			self.m_set_fx(line[1].asSymbol,line[2],line[3].asFloat);
+		});
+		if (( line[0]=="$"),{
+			inst.m_set_patch_setting(line[2],line[3]);
+		});
+		if (( line[0]=="~"),{
+			val=line[3];
+			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; };
+			inst.m_setcontrol_direct(line[2],val);
+		});
 	};
 	if ( patch != nil ) {
+		self.soloed=soloed ? -1;
+		self.list.do { | inst | inst.m_store_parameters(); };
+		if ( version != nil ) {
+			self.m_set_instrument(active);
+			self.m_load_vst(vst,path++".vst");
+			self.mygui.m_update_settings();
+		};
 		Log(\multi).info("Loaded patch % (% instrument(s))",path,self.inst_count);
+	};
+},
+//------------------------------------------------------------------------------------------------------------------------
+// load a vst and its settings, or unload the current one if plugin is nil
+m_load_vst: {
+	| self,plugin,path |
+
+	if ( plugin == nil ) {
+		if ( self.vst_controller.isOpen ) { self.vst_controller.close; };
+	} {
+		self.vst_controller.open(plugin,editor:true,action:{
+			| vst,ok |
+			if ( ok ) {
+				Log(\multi).info("Loaded VST %",plugin);
+				if ( File.exists(path) ) {
+					vst.readProgram(path,{
+						| vst,ok |
+						if ( ok.not ) { Log(\multi).error("Could not load VST settings from %",path); };
+					});
+				} {
+					Log(\multi).warning("VST settings file % not found",path);
+				};
+			} {
+				Log(\multi).error("Could not load VST %",plugin);
+			};
+		});
 	};
 },
 //------------------------------------------------------------------------------------------------------------------------

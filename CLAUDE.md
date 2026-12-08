@@ -36,7 +36,7 @@ There are no classes. Each file in `lib/` evaluates to an **Event used as an obj
 
 ### Object graph
 
-- **`multi`** (`lib/multi.scd`) — the collection of up to 8 instruments, the active index, soloing, and the global buses/synths: `mixbus` → master `\out` synth (id 99), plus fx sends `fxbus`→`\jpv` (JPverb, "fx"), `fx2bus`→`\dubecho` ("fx2"), `fx3bus`→`\vst` ("fx3"). Also patch save/load (custom CSV with line-type prefixes `* + @ = : ? !`) and instrument-sequencing.
+- **`multi`** (`lib/multi.scd`) — the collection of up to 8 instruments, the active index, soloing, and the global buses/synths: `mixbus` → master `\out` synth (id 99), plus fx sends `fxbus`→`\jpv` (JPverb, "fx"), `fx2bus`→`\dubecho` ("fx2"), `fx3bus`→`\vst` ("fx3"). Also patch save/load (custom CSV with line-type prefixes, documented above `m_save_patch`) and instrument-sequencing.
 - **instrument** (`lib/instrument.scd`) — the prototype. `multi.m_new_instrument` creates each part as `Event.new(60, proto)` and calls `m_init`. Each instance owns: a `\grain` synth → per-instrument `\delay` and `\rev` synths → its `\out` channel-strip synth (vol/pan/lpf/3 aux sends to the global fx buses), 16 scenes, a 16×16 step sequencer, and a `modulator`.
 - **modulator** (`lib/modulator.scd`) — 8 `\lfo` synths writing to control buses; `m_update` (polled from an AppClock loop at 20 Hz) reads the buses with `getSynchronous` and applies them as offsets via `inst.m_add_lfo`.
 - **gui** (`lib/gui.scd` + `lib/gui/*`) — one window; `mode` selects the panel: 0 instrument params, 1 mixer, 2 fx (JPverb), 3 fx2 (dubecho), further tabs for fx3/LFO/code. `m_get_mode()` is consulted by MIDI handlers to decide what knobs/sliders mean.

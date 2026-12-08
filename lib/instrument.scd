@@ -618,6 +618,58 @@ m_save_scene: {
 	Log(\instrument).info("inst id % : saved scene %",self.id,slot+1);
 },
 //--------------------------------------------------------
+// mixer and sequencer settings to save in a patch. mute is after the levels, which unmute
+m_patch_settings: {
+	|  self | 
+	[
+		[ \vol, self.vol ],
+		[ \pan, self.pan ],
+		[ \lpf, self.lpfreq ],
+		[ \aux, self.aux ],
+		[ \aux2, self.aux2 ],
+		[ \aux3, self.aux3 ],
+		[ \mute, self.mute == 0 ],
+		[ \scene, self.scene ],
+		[ \seq_steps, self.seq_columns ],
+		[ \seq_ticks, self.seq_ticks_per_beat ],
+		[ \seq_ramp_up, self.seq_mute_ramp_up ],
+		[ \seq_ramp_down, self.seq_mute_ramp_down ],
+		[ \seq_active, self.seq_active ]
+	];
+},
+//--------------------------------------------------------
+// apply a setting loaded from a patch
+m_set_patch_setting: {
+	|  self,name,val | 
+	switch ( name.asSymbol,
+		\vol, { self.m_setvol(val.asFloat,true); },
+		\pan, { self.m_setpan(val.asFloat,true); },
+		\lpf, { self.m_set_mix_lpf(val.asFloat,true); },
+		\aux, { self.m_setaux(val.asFloat,true); },
+		\aux2, { self.m_setaux2(val.asFloat,true); },
+		\aux3, { self.m_setaux3(val.asFloat,true); },
+		\mute, { self.m_set_mute(val=="true"); },
+		\scene, { self.scene=val.asInteger; },
+		\seq_steps, { self.seq_columns=val.asInteger; },
+		\seq_ticks, { self.seq_ticks_per_beat=val.asInteger; },
+		// only set these if changed, the grain synth's own starting values are different
+		\seq_ramp_up, {
+			if ( val.asFloat != self.seq_mute_ramp_up ) {
+				self.seq_mute_ramp_up=val.asFloat;
+				self.grain.set(\mute_time_up,self.seq_mute_ramp_up);
+			};
+		},
+		\seq_ramp_down, {
+			if ( val.asFloat != self.seq_mute_ramp_down ) {
+				self.seq_mute_ramp_down=val.asFloat;
+				self.grain.set(\mute_time_down,self.seq_mute_ramp_down);
+			};
+		},
+		\seq_active, { self.seq_active=(val=="true"); },
+		{ Log(\instrument).warning("inst id % : unknown patch setting [%]",self.id,name); }
+	);
+},
+//--------------------------------------------------------
 m_init_seq:{
 	|  self | 
 	self.sequencer=Array2D.new(self.seq_rows,self.seq_columns);

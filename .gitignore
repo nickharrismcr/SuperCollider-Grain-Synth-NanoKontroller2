@@ -50,3 +50,6 @@ Temporary Items
 .swp
 *.swo
 *.swp
+
+# sample chosen at startup
+default_sample.txt

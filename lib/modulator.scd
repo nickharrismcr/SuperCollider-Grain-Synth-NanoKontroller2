@@ -1,9 +1,12 @@
 (
     lfos:nil,
+    // settings that have been changed, name -> value
+    settings:nil,
     parent_inst:nil,
     m_init:{
         |self,parent_inst|
         Log(\modulator).debug("init inst id %",parent_inst.id);
+        self.settings=Dictionary.new();
         self.lfos=Array.fill(8,{
             |i|
             var cbus=Bus.control(s);
@@ -22,6 +25,7 @@
        
         var which;
         Log(\modulator).debug("CC change [%] [%]".format(name,val));
+        self.settings.put(name,val);
         which=name.copyRange(3,3).asInteger-1;
         case 
         { name.contains("par");} { self.m_set_target_param(which,val);  }

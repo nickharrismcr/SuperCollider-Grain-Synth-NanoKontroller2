@@ -24,7 +24,8 @@ var g_disk,g_diskbuf,g_playing;
 var g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings;
 var f_toggle_record, f_reset, f_toggle_play_from_disk,f_set_log_to_file;
 var f_make_instrument,f_make_multi, f_make_gui;
-var f_toggle_sequence_scenes, f_set_sequence_bpm;
+var f_toggle_sequence_scenes, f_set_sequence_bpm, f_load_first_instrument;
+var g_saved_soundfile;
 var g_instrument,g_recording,g_default_soundfile;
 var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 
@@ -291,6 +292,10 @@ f_set_general_actions={
 		Log(\main).debug("gui toggle play event");
 		f_toggle_play_from_disk.(path);
 	});
+	MyNotificationCenter.register(\gui,\first_sample,this,{
+		|  path |
+		f_load_first_instrument.(path);
+	});
 	MyNotificationCenter.register(\gui,\reset,this,{
 		Log(\main).debug("gui reset event");
 		f_reset.();
@@ -384,44 +389,20 @@ f_set_general_actions={
 
 	MyNotificationCenter.register(\gui,\fx_change,this,{
 		|  name,val |
-		var param,mapping;
+		var mapping;
 		if (( g_gui.m_get_mode() == 2 ), {
-
-			mapping=g_fx_mappings.m_getbyname(name);
-
-			if (( mapping != nil ), {
-				param=mapping[\name];
-
-				if (( mapping[\name] != nil ), {
-					if (( mapping[\name] == "disk play vol"),{
-						mapping.func(val,g_disk);
-					},{
-						mapping.func(val,g_multi.fx);
-					});
-				});
-				MyNotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
+			if (( name == "disk play vol"),{
+				mapping=g_fx_mappings.m_getbyname(name);
+				mapping.func(val,g_disk);
+				MyNotificationCenter.notify(\fx,\cc_change,Array.with(name,val,mapping[\matched]));
 			},{
-				Log(\main).warning("Unknown fx param [%]",name);
+				g_multi.m_set_fx(\fx,name,val);
 			});
-
 		});
 	});
 	MyNotificationCenter.register(\gui,\fx2_change,this,{
 		|  name,val |
-		var param,mapping;
-
-		mapping=g_fx2_mappings.m_getbyname(name);
-
-		if (( mapping != nil ), {
-			param=mapping[\name];
-
-			if (( mapping[\name] != nil ), {
-				mapping.func(val,g_multi.fx2);
-			});
-			MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
-		},{
-			Log(\main).warning("Unknown fx2 param [%]",name);
-		});
+		g_multi.m_set_fx(\fx2,name,val);
 	});
 
 };
@@ -488,7 +469,36 @@ f_toggle_sequence_scenes = {
 f_set_sequence_bpm = {
 	|  bpm |
 	Log(\main).debug("Set bpm %",bpm);
+	g_multi.bpm=bpm;
 	t.tempo_(32.0*(bpm/60.0));
+};
+//---------------------------------------------------------------------------------------------------------------------------------------------
+// add the first instrument. if its sample can't be opened, ask for another, which becomes the default
+f_load_first_instrument = {
+	|  path |
+	var sf;
+	sf=SoundFile.openRead(path);
+	if ( sf != nil ) {
+		sf.close;
+		g_multi.m_new_instrument(path);
+		if ( path != g_default_soundfile ) {
+			// remember it for next time
+			g_default_soundfile=path;
+			File.use(g_saved_soundfile,"w",{ |file| file.putString(path); });
+			Log(\main).info("Default sample is now %",path);
+		};
+	} {
+		Log(\main).warning("Could not open sample %, choose another",path);
+		{
+			FileDialog.new({ |paths|
+				f_load_first_instrument.(paths[0]);
+			},
+			{ Log(\main).warning("No sample chosen, use the New Sample button to load one"); },
+			0,
+			0
+			);
+		}.defer;
+	};
 };
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // go back to initial state
@@ -498,9 +508,9 @@ f_reset={
 
 	Log(\main).info("Reset");
 	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
-	g_multi.m_new_instrument(g_default_soundfile);
+	f_load_first_instrument.(g_default_soundfile);
 	g_mappings.m_clear_all_matches();
-	MyNotificationCenter.notify(\multi,\changed_inst,g_multi.active);
+	if ( g_multi.m_active() != nil ) { MyNotificationCenter.notify(\multi,\changed_inst,g_multi.active); };
 	8.do { |id| g_gui.m_update_levels(id,0,0); };
 };
 
@@ -528,15 +538,22 @@ MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
 VSTPlugin.search(s,"C:/Program Files/Native Instruments/VSTPlugins 64 bit");
 if ( s.serverRunning.not ) { Log(\main).warning("Server is not running, boot it and evaluate again"); };
-if ( File.exists(g_default_soundfile).not ) { Log(\main).warning("Default soundfile % not found",g_default_soundfile); };
 
 g_recording = false;
 
+// use the sample chosen on an earlier run, if it's still there
+g_saved_soundfile=Library.at(\path) ++ "/default_sample.txt";
+if ( File.exists(g_saved_soundfile) ) {
+	var saved=File.readAllString(g_saved_soundfile).stripWhiteSpace;
+	if ( File.exists(saved) ) { g_default_soundfile=saved; };
+};
 
 f={
 	Log(\main).info("Init...");
 	f_set_general_actions.();
 	g_multi=f_make_multi.();
+	g_multi.fx_mappings=g_fx_mappings;
+	g_multi.fx2_mappings=g_fx2_mappings;
 	g_instrument=f_make_instrument.();
 	g_gui=f_make_gui.();
 
@@ -568,7 +585,7 @@ t=TempoClock.new(16.0);
 	g_diskbuf = Buffer.alloc(s,2,2);
 	g_multi.m_start_synths();
 	g_playing=false;
-	g_multi.m_new_instrument(g_default_soundfile);
+	f_load_first_instrument.(g_default_soundfile);
 	MyNotificationCenter.notify( \inst, \mixchange,nil);
 	t.sched(0,{
 		g_multi.m_tick_seqs();
@@ -581,7 +598,8 @@ t=TempoClock.new(16.0);
 
 AppClock.sched(4,{
 
-	g_gui.m_update_gui_sequencer();
+	// no instrument yet if waiting for a sample to be chosen
+	if ( g_multi.m_active() != nil ) { g_gui.m_update_gui_sequencer(); };
 	g_multi.m_update_modulators();
 	0.05;
 });

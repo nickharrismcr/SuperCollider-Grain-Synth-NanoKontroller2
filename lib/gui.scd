@@ -179,6 +179,17 @@ m_init: {
 	nil;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
+// refresh the global settings number boxes
+m_update_settings:{
+
+	|  self | 
+	{
+		self.bpm_box.value_(self.multi.bpm);
+		self.mute_ramp_box.value_(self.multi.mute_ramp_time);
+		self.seq_step_time_box.value_(self.multi.inst_seq_step_time);
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
 m_changed_inst:{
 
 	|  self | 
