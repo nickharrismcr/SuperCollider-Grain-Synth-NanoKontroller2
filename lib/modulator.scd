@@ -3,6 +3,7 @@
     parent_inst:nil,
     m_init:{
         |self,parent_inst|
+        Log(\modulator).debug("init inst id %",parent_inst.id);
         self.lfos=Array.fill(8,{
             |i|
             var cbus=Bus.control(s);
@@ -30,10 +31,12 @@
     },
     m_set_rate:{
         |self,index,rate|
+        Log(\modulator).debug("Rate [%] [%]",index,rate);
         self.lfos[index].lfo_synth.set(\rate,rate.linlin(0,127,0.001,0.5));
     },
     m_set_level:{
         |self,index,level|
+        Log(\modulator).debug("Level [%] [%]",index,level);
         self.lfos[index].lfo_synth.set(\level,level.linlin(0,127,0,1));
     },
     m_set_target_param:{
@@ -45,6 +48,7 @@
         |self,index,wave|
         var select=[ "sine","ramp up","ramp down","rand","snh"].indexOfEqual(wave);
         Log(\modulator).debug("Wave [%] [%] [%]".format(index,wave,select));
+        if ( select == nil ) { Log(\modulator).warning("Unknown lfo wave [%]",wave); };
         self.lfos[index].wave=select;
         self.lfos[index].lfo_synth.set(\select,select);
     },

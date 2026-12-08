@@ -38,6 +38,7 @@
 	minit: {
 		|self,multi|
 		self.multi=multi;
+		Log(\api).debug("init");
 		self.minit2();
 		Event.addEventType(\mset, { x.mset(~inst,~param,~val); });
 		Event.addEventType(\mpan, { x.mpan(~inst,~val); });
@@ -54,30 +55,37 @@
 	},
 	mset: {
 		|self,inst,param,val|
+		Log(\api).debug("mset inst % param [%] val %",inst,param,val);
 		self.multi.m_set(inst,param,val);
 	},
 	mpan: {
 		|self,inst,val|
+		Log(\api).debug("mpan inst % val %",inst,val);
 		self.multi.m_get(inst).m_setpan(val,true);
 	},
 	maux: {
 		|self,inst,val|
+		Log(\api).debug("maux inst % val %",inst,val);
 		self.multi.m_get(inst).m_setaux(val,true);
 	},
 	maux2: {
 		|self,inst,val|
+		Log(\api).debug("maux2 inst % val %",inst,val);
 		self.multi.m_get(inst).m_setaux2(val,true);
 	},
 	maux3: {
 		|self,inst,val|
+		Log(\api).debug("maux3 inst % val %",inst,val);
 		self.multi.m_get(inst).m_setaux3(val,true);
 	},
 	mfx2: {
 		|self,param,val|
+		Log(\api).debug("mfx2 param [%] val %",param,val);
 		MyNotificationCenter.notify(\gui,\fx2_change,Array.with(param,val));
 	},
 	msolo: {
 		|self,inst|
+		Log(\api).debug("msolo inst %",inst);
 		{
 			self.multi.m_toggle_solo(inst);
 		}.defer;	
@@ -89,10 +97,13 @@
 		var steplen_str=steplen.asStream;
 
 		if ( self.routines.includesKey(id) ) {
+			Log(\api).debug("mpat replacing pattern %",id);
 			self.routines[id].stop;
 			self.routines[id].free;
 			self.routines[id]=nil;
 		};
+
+		Log(\api).info("Start pattern % : inst % param [%]",id,inst,param);
 
 		self.routines[id]={
 			loop {
@@ -103,10 +114,16 @@
 	},
 	mstop: {
 		|self,id|
+		if ( self.routines.includesKey(id) ) {
+			Log(\api).info("Stop pattern %",id);
+		} {
+			Log(\api).warning("mstop : no pattern %",id);
+		};
 		self.routines[id].stop;
 	},
 	mstopall: {
 		|self|
+		Log(\api).info("Stop all patterns (%)",self.routines.size);
 		self.routines.do {
 			|r|
 			r.stop;
@@ -114,6 +131,7 @@
 	},
 	mclear: {
 		|self| 
+		Log(\api).info("Clear all patterns (%)",self.routines.size);
 		self.routines.do {
 			|r|
 			r.stop;
@@ -123,6 +141,11 @@
 	},
 	mstart: {
 		|self,id|
+		if ( self.routines.includesKey(id) ) {
+			Log(\api).info("Restart pattern %",id);
+		} {
+			Log(\api).warning("mstart : no pattern %",id);
+		};
 		self.routines[id].reset;
 		self.routines[id].play;
 	},
@@ -132,6 +155,7 @@
 	},
 	mstore_code: {
 		|self,slot,code|
+		Log(\api).debug("Store code in slot %",slot);
 		self.code.put(slot,code);
 	},
 	mget_code: {

@@ -70,6 +70,8 @@ m_init: {
 	var l_ramp_up_label,l_ramp_down_label;
 	 
  
+	// scnvim starts sclang hidden, so windows hides the first window it shows. use up that on a throwaway window
+	Window.new("", Rect(0, 0, 1, 1)).front.close;
 	self.win = Window.new("NanoKontrol 2 Granulator", Rect(0, 0, 1620, 1080), false).front;
 	self.win.background = self.grey; 
 	self.multi=multi;
@@ -285,7 +287,10 @@ m_update_param_gui: {
 						text.background_(self.darkgreen);
 						widget.setcolor(self.blue);
 					}); 
-				} {};
+				} {
+					|err|
+					Log(\gui).debug("update_gui_%_param [%] failed : %",name,param,err.errorString);
+				};
 			} {
 				if (( val != nil), {
 					widget.updateit(val);

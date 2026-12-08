@@ -43,6 +43,7 @@
 		| item,n | 
 		var l_item,l_bg;
 		l_item=StaticText.new(l_selector_panel,10@10).background_(Color.grey(0.3));
+		l_item.toolTip_("Click: load the code stored here\nRight click: store the current code here");
 		l_item.mouseDownAction={
 			| view,x,y,modifiers,buttonNumber,clickCount,inst | 
 			if ( buttonNumber == 0 ) {
@@ -63,16 +64,19 @@
 
 	l_execute_button=Button.new(l_panel,Rect(10,340,70,20));
 	l_execute_button.font = Font("Monaco",10);
+	l_execute_button.toolTip_("Run the code in the window");
 	l_execute_button.states_([[ "Run", Color.white, Color.black ]]);
 	l_execute_button.action={
 		|view|
 		l_code_window.syntaxColorize;
+		Log(\gui).debug("run code slot % : %",l_current,l_code_window.string);
 		l_code_window.string.interpret; 
 		//l_routine_list_window.string = x.mlist().join("\n");
 	};
 
 	l_clear_button=Button.new(l_panel,Rect(10,340,70,20));
 	l_clear_button.font = Font("Monaco",10);
+	l_clear_button.toolTip_("Replace the code with the example");
 	l_clear_button.states_([[ "Clear", Color.white, Color.black ]]);
 	l_clear_button.action={
 		|view|
@@ -81,6 +85,7 @@
 
 	l_reset_button=Button.new(l_panel,Rect(10,340,70,20));
 	l_reset_button.font = Font("Monaco",10);
+	l_reset_button.toolTip_("Stop all running patterns");
 	l_reset_button.states_([[ "Reset", Color.white, Color.black ]]);
 	l_reset_button.action={
 		|view|
@@ -89,10 +94,12 @@
 	};
 	l_load_button=Button.new(l_panel,Rect(10,340,70,20));
 	l_load_button.font = Font("Monaco",10);
+	l_load_button.toolTip_("Load code from a file");
 	l_load_button.states_([[ "Load", Color.white, Color.black ]]);
 	l_load_button.action={
 		|view|
 		FileDialog.new({ |paths|
+			Log(\gui).debug("load code from %",paths[0]);
 			l_code_window.string=File.readAllString(paths[0]);
 		},path:Library.at(\path));
 	};

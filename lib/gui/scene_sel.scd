@@ -13,6 +13,7 @@
 		var l_item;
 		l_item=StaticText.new(l_scene_item_panel,50@20).background_(gui.darkgreen).string_("scene %".format(i+1)).align_(\center);
 		l_item.font = Font("Monaco",10);
+		l_item.toolTip_("Click: load scene %\nRight click: store the current sound here".format(i+1));
 		l_item.mouseDownAction={
 			|   view,x,y,modifiers,buttonNumber,clickCount | 
 			if ((buttonNumber == 0 ), {

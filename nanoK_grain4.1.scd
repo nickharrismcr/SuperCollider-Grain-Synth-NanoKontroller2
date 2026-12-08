@@ -34,7 +34,7 @@ var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
 g_scale = [ 0, 5, 7 ];
-g_logs = [ \gui, \multi, \instrument, \midi, \modulator, \notification, \api ];
+g_logs = [ \main, \gui, \multi, \instrument, \midi, \modulator, \notification, \api ];
 g_log_level = \info;
 g_log_to_file = false;
 g_log_file = "C:/Users/User/Documents/SuperCollider/SC/nanok_grain4.1/SuperCollider-Grain-Synth-NanoKontroller2/debug.txt";
@@ -49,7 +49,9 @@ Library.put(\import, {
 
 	path=Library.at(\path);
 	script.debug("Import");
-	this.compileFile(path++"/"++script).();
+	func=this.compileFile(path++"/"++script);
+	if ( func == nil ) { Log(\main).error("Import failed, could not compile %",script); };
+	func.();
 });
 //------------------------------------------------------------------------------------------------------------------------
 f_set_log_to_file = {
@@ -61,7 +63,12 @@ f_set_log_to_file = {
 				|item,parent|
 				File.use(g_log_file,"a",{
 					|file|
-					file.putString("[%] % \n".format(parent.name.asString.toUpper,item.string));
+					file.putString("% [%] % : %\n".format(
+						item[\time].format("%Y-%m-%d %H:%M:%S"),
+						parent.name.asString.toUpper,
+						item[\level],
+						item[\string]
+					));
 				});
 			};
 		};
@@ -393,6 +400,8 @@ f_set_general_actions={
 					});
 				});
 				MyNotificationCenter.notify(\fx,\cc_change,Array.with(param,val,mapping[\matched]));
+			},{
+				Log(\main).warning("Unknown fx param [%]",name);
 			});
 
 		});
@@ -410,6 +419,8 @@ f_set_general_actions={
 				mapping.func(val,g_multi.fx2);
 			});
 			MyNotificationCenter.notify(\fx2,\cc_change,Array.with(param,val,mapping[\matched]));
+		},{
+			Log(\main).warning("Unknown fx2 param [%]",name);
 		});
 	});
 
@@ -431,19 +442,20 @@ f_toggle_play_from_disk = {
 	|  path |
 	var sf;
 	if ((g_playing),{
-		Log(\main).debug("Stop playing");
+		Log(\main).info("Stop playing from disk");
 		g_diskbuf.free;
 		g_disk.free;
 		g_playing=false;
 	},{
-		Log(\main).debug("Open % for playing ".format(path));
+		Log(\main).debug("Open % for playing",path);
 		sf=SoundFile.openRead(path);
+		if ( sf == nil ) { Log(\main).error("Could not open % for playing",path); };
 		if ((sf.numChannels == 2),{
-			Log(\main).debug("Start playing");
+			Log(\main).info("Start playing % from disk",path);
 			g_diskbuf = Buffer.cueSoundFile(s,path,0,2);
 			g_disk=Synth(\disk, [ \out:g_multi.mixbus, \bufnum:g_diskbuf ]);
 		},{
-			"Must be a stereo soundfile".postln;
+			Log(\main).warning("% has % channel(s), must be a stereo soundfile",path,sf.numChannels);
 		});
 		g_playing=true;
 	});
@@ -455,9 +467,11 @@ f_toggle_record = {
 
 	if (( g_recording.not ), {
 		g_recording = true;
+		Log(\main).info("Start recording");
 		s.record;
 	},{
 		g_recording = false;
+		Log(\main).info("Stop recording");
 		s.stopRecording;
 	}
 	);
@@ -473,6 +487,7 @@ f_toggle_sequence_scenes = {
 //---------------------------------------------------------------------------------------------------------------------------------------------
 f_set_sequence_bpm = {
 	|  bpm |
+	Log(\main).debug("Set bpm %",bpm);
 	t.tempo_(32.0*(bpm/60.0));
 };
 //---------------------------------------------------------------------------------------------------------------------------------------------
@@ -481,6 +496,7 @@ f_reset={
 
 	var inst;
 
+	Log(\main).info("Reset");
 	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
 	g_multi.m_new_instrument(g_default_soundfile);
 	g_mappings.m_clear_all_matches();
@@ -500,16 +516,19 @@ f_reset={
 //-----------------------------------------------------------------------------------------------------------------------
 
 
-CmdPeriod.add( { s.freeAll; Buffer.freeAll; Window.closeAll; });
+CmdPeriod.add( { Log(\main).debug("CmdPeriod: free all synths/buffers, close windows"); s.freeAll; Buffer.freeAll; Window.closeAll; });
 MyNotificationCenter.clear;
 // Events will throw on unknown m_ method calls.
 Event.strict = true;
 f_log_level.(g_log_level);
 f_set_log_to_file.();
 MIDIClient.init;
+Log(\main).info("MIDI sources found: %",MIDIClient.sources.size);
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
 VSTPlugin.search(s,"C:/Program Files/Native Instruments/VSTPlugins 64 bit");
+if ( s.serverRunning.not ) { Log(\main).warning("Server is not running, boot it and evaluate again"); };
+if ( File.exists(g_default_soundfile).not ) { Log(\main).warning("Default soundfile % not found",g_default_soundfile); };
 
 g_recording = false;
 
@@ -522,14 +541,17 @@ f={
 	g_gui=f_make_gui.();
 
 	f_add_synthdefs.();
+	Log(\main).debug("SynthDefs added");
 	g_mappings.m_init();
 	g_mappings.m_set_scale(g_scale);
 	g_fx_mappings.m_init();
 	g_fx2_mappings.m_init();
 	g_lfo_mappings.m_init();
+	Log(\main).debug("Mappings initialised");
 	g_instrument.m_init(g_gui,g_mappings,g_multi);
 	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
 	g_gui.m_init(g_multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
+	Log(\main).debug("GUI initialised");
 	x.minit(g_multi);
 	~x=x;
 	Log(\main).info("Init complete");
@@ -552,6 +574,7 @@ t=TempoClock.new(16.0);
 		g_multi.m_tick_seqs();
 		1.0;
 	});
+	Log(\main).info("Started");
 }.fork;
 
 

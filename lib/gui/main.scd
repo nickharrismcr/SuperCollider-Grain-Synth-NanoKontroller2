@@ -12,6 +12,7 @@
 	l_play_from_disk_button=Button.new(gui.win,Rect(30,760,70,20));
 	l_play_from_disk_button.states_([[ "Play", gui.orange, Color.black ], [ "Stop", Color.black, gui.orange ]]);
 	l_play_from_disk_button.font = Font("Monaco",10);
+	l_play_from_disk_button.toolTip_("Play a stereo sound file along with the instruments.\nSet its volume with disk play vol on the Reverb tab");
 	l_play_from_disk_button.action={
 		|view|
 		if ((gui.playing.not), {
@@ -31,6 +32,7 @@
 
 	l_randomize_button=Button.new(gui.win,Rect(130,760,70,20));
 	l_randomize_button.font = Font("Monaco",10);
+	l_randomize_button.toolTip_("Randomize the sound of the selected instrument");
 	l_randomize_button.states_([[ "Random", Color.cyan, Color.black ]]);
 	l_randomize_button.action={
 		|view|
@@ -41,6 +43,7 @@
 	l_save_patch_button=Button.new(gui.win,Rect(230,760,70,20));
 	l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
 	l_save_patch_button.font = Font("Monaco",10);
+	l_save_patch_button.toolTip_("Save all instruments, scenes and sequences to a patch file.\nMixer, effect and LFO settings are not saved");
 	l_save_patch_button.action={
 		|view|
 		FileDialog.new({ |paths|
@@ -59,6 +62,7 @@
 	l_load_patch_button=Button.new(gui.win,Rect(330,760,70,20));
 	l_load_patch_button.states_([[ "Load", Color.blue, Color.black]]);
 	l_load_patch_button.font = Font("Monaco",10);
+	l_load_patch_button.toolTip_("Load a patch file.\nReplaces all current instruments");
 	l_load_patch_button.action={
 		|view|
 		FileDialog.new({ |paths|
@@ -75,6 +79,7 @@
 	l_load_file_button=Button.new(gui.win,Rect(430,760,70,20));
 	l_load_file_button.states_([[ "New Sample", Color.yellow, Color.black ]]);
 	l_load_file_button.font = Font("Monaco",10);
+	l_load_file_button.toolTip_("Load a new sample into the selected instrument.\nResets its parameters to their defaults");
 	l_load_file_button.action={
 		|view|
 		FileDialog.new({ |paths|
@@ -93,6 +98,7 @@
 	l_record_button=Button.new(gui.win,Rect(530,760,70,20));
 	l_record_button.states_([[ "Record", Color.white, Color.black ], [ "Stop", Color.black, Color.red ]]);
 	l_record_button.font = Font("Monaco",10);
+	l_record_button.toolTip_("Record the output to a sound file\nin the SuperCollider recordings folder");
 	l_record_button.action={
 		|view|
 		MyNotificationCenter.notify(\gui,\toggle_record);
@@ -101,6 +107,7 @@
 	l_reset_button=Button.new(gui.win,Rect(630,760,70,20));
 	l_reset_button.states_([[ "Reset", Color.magenta, Color.black ]]);
 	l_reset_button.font = Font("Monaco",10);
+	l_reset_button.toolTip_("Remove all instruments and start again with the default sample");
 	l_reset_button.action={
 		|view|
 		MyNotificationCenter.notify(\gui,\reset);
@@ -108,6 +115,7 @@
 
 	l_bpm_label = StaticText.new(gui.win,Rect(1070,5,30,20));
 	l_bpm_label.background = gui.grey;
+	l_bpm_label.toolTip_("Tempo of the step sequencers");
 	l_bpm_label.stringColor = Color.white;
 	l_bpm_label.string = "BPM";
 
@@ -115,6 +123,7 @@
 	l_bpm.step_(1);
 	l_bpm.value_(60.0);
 	l_bpm.background = gui.darkblue;
+	l_bpm.toolTip_("Tempo of the step sequencers");
 	l_bpm.normalColor = Color.white;
 	l_bpm.action={
 		|   view | 
@@ -123,6 +132,7 @@
 
 	l_ramp_time_label = StaticText.new(gui.win,Rect(860,5,90,20));
 	l_ramp_time_label.background = gui.grey;
+	l_ramp_time_label.toolTip_("Fade time in seconds when muting, soloing or changing levels");
 	l_ramp_time_label.stringColor = Color.white;
 	l_ramp_time_label.string = "Mute Ramp Time";
 
@@ -133,6 +143,7 @@
 	l_ramp_time.clipLo_(0);
 	l_ramp_time.clipHi_(20);
 	l_ramp_time.background = gui.darkblue;
+	l_ramp_time.toolTip_("Fade time in seconds when muting, soloing or changing levels");
 	l_ramp_time.normalColor = Color.white;
 	l_ramp_time.action={
 		|   view | 
@@ -142,6 +153,7 @@
 	l_sequence_insts_button=Button.new(gui.win,Rect(500,5,70,20));
 	l_sequence_insts_button.states_([[ "Sequence", Color.white, Color.black ],[ "Sequence", Color.black, Color.white ]]);
 	l_sequence_insts_button.font = Font("Monaco",10);
+	l_sequence_insts_button.toolTip_("Step through the instruments, soloing each one in turn");
 	l_sequence_insts_button.action={
 		|view|
 		MyNotificationCenter.notify(\gui,\toggle_sequence);
@@ -150,6 +162,7 @@
 	
 	l_sequence_insts_time_label = StaticText.new(gui.win,Rect(660,5,90,20));
 	l_sequence_insts_time_label.background = gui.grey;
+	l_sequence_insts_time_label.toolTip_("Seconds spent on each instrument when Sequence is on");
 	l_sequence_insts_time_label.stringColor = Color.white;
 	l_sequence_insts_time_label.string = "Step Time";
 
@@ -160,6 +173,7 @@
 	l_sequence_insts_time.clipLo_(0);
 	l_sequence_insts_time.clipHi_(20);
 	l_sequence_insts_time.background = gui.darkblue;
+	l_sequence_insts_time.toolTip_("Seconds spent on each instrument when Sequence is on");
 	l_sequence_insts_time.normalColor = Color.white;
 	l_sequence_insts_time.action={
 		|   view | 

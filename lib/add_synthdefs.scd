@@ -149,7 +149,7 @@
 
 	SynthDef( \jpv,
 		{
-			arg in, out, level=1.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, modDepth= 0.1,
+			arg in, out, aux, level=1.0, auxlevel=0.0, delayTime=2.0, damp= 0.0, size= 1.0, diff= 0.707, modDepth= 0.1,
 			modFreq= 2.0, low=1.0,mid=1.0,high=1.0,lowcut=500.0,highcut=2000.0;
 			var inp,verb;
 
@@ -157,6 +157,7 @@
 			verb=JPverb.ar(inp,t60:delayTime, damp:damp, size:size, earlyDiff: diff, modDepth: modDepth,
 				modFreq: modFreq, low: low, mid: mid, high: high, lowcut: lowcut, highcut: highcut);
 			Out.ar(out,verb*level);
+			Out.ar(aux,verb*level*auxlevel);
 	}).add;
 
 	SynthDef(\out, {

@@ -28,7 +28,7 @@ vst_controller:nil,
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
-	Log(\multi).debug("init");
+	Log(\multi).debug("init, freeing % instrument(s)",self.list.size);
 	self.mygui=gui;
 	self.list.do {
 		| inst | 
@@ -97,9 +97,11 @@ m_start_synths: {
 	self.fx3bus = Bus.audio(s,2);
 	self.out=Synth(\out, [ \in:self.mixbus , \out: 0, \vol: 1.0, \id: 99 ]);
 	self.fx3=Synth(\vst, [ \in:self.fx3bus, \out: self.mixbus ]);
-	self.fx=Synth(\jpv, [ \in:self.fxbus, \out: self.mixbus ]);
+	self.fx=Synth(\jpv, [ \in:self.fxbus, \out: self.mixbus, \aux: self.fx3bus ]);
 	self.fx2=Synth(\dubecho, [ \in:self.fx2bus, \out: self.mixbus, \aux: self.fxbus, \aux2: self.fx3bus  ]);
 	self.vst_controller=VSTPluginController(self.fx3);
+	Log(\multi).debug("buses: mix % fx % fx2 % fx3 %",self.mixbus.index,self.fxbus.index,self.fx2bus.index,self.fx3bus.index);
+	Log(\multi).debug("nodes: out % fx % fx2 % fx3 %",self.out.nodeID,self.fx.nodeID,self.fx2.nodeID,self.fx3.nodeID);
 },
 m_set: {
 	| self, instno, param, val |
@@ -107,6 +109,8 @@ m_set: {
 	inst=self.m_get(instno);
 	if ( inst != nil ) { 
 		inst.m_setcontrol_direct(param,val);
+	} {
+		Log(\multi).warning("No instrument %, cannot set [%] to %",instno,param,val);
 	};
 },
 m_active: {
@@ -120,7 +124,7 @@ m_get: {
 },
 m_set_active: {
 	| self,id | 
-	Log(\multi).debug("set active");
+	Log(\multi).debug("set active %",id);
 	self.active=id;
 	self.list.at(self.active).active = true;
 	Log(\multi).debug("set active done");
@@ -138,7 +142,7 @@ m_new_instrument: {
 	| self,soundfile | 
 	var new_inst,slider;
 
-	Log(\multi).debug("new_instrument");
+	Log(\multi).debug("new_instrument %",soundfile);
 	{
 		self.m_set_all_inactive();
 		self.inst_count=self.inst_count + 1;
@@ -154,7 +158,7 @@ m_new_instrument: {
 
 		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 		MyNotificationCenter.notify( \inst, \mixchange,nil);
-		Log(\multi).debug("new_instrument done");
+		Log(\multi).info("New instrument % : %",self.active,soundfile);
 	}.defer;
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -174,6 +178,8 @@ m_new_instrument_clone: {
 			self.m_active().params=params.deepCopy;
 			self.m_active().lfo_params=Dictionary.new(80);
 			self.m_active().m_set_synth();
+		},{
+			Log(\multi).warning("Cannot add instrument, already have %",self.inst_count);
 		});
 		Log(\multi).debug("f_new_instrument done");
 
@@ -194,6 +200,8 @@ m_set_instrument: {
 		self.m_load_active_parameters();
 		self.m_update_gui_grain_display();
 		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
+	},{
+		Log(\multi).warning("No instrument % to select, have %",inst_no,self.inst_count);
 	});
 },
 m_prev_instrument: {
@@ -355,13 +363,15 @@ m_randomize_active: {
 	var inst;
 
 	inst=self.m_active();
-	self.mappings.m_get_all().keysValuesDo {
+	Log(\multi).info("Randomize instrument %",self.active);
+	inst.mappings.m_get_all().keysValuesDo {
 
 		| name,mapping | 
 		var val;
 
 		if ((mapping[\randomizable]==true),{
 			val=exprand(1,127).floor;
+			Log(\multi).debug("Randomize % = %",mapping[\name],val);
 			mapping.func(val,inst);
 			mapping[\lastval]=val;
 			mapping[\matched]=false;
@@ -377,6 +387,7 @@ m_save_patch: {
 	var patchfile,params;
 
 	patchfile=File(filename,"w");
+	if ( patchfile.isOpen.not ) { Log(\multi).error("Could not open % to save patch",filename); };
 
 	self.m_store_active_parameters();
 	self.list.do {
@@ -409,6 +420,7 @@ m_save_patch: {
 		};
 	};
 	patchfile.close;
+	Log(\multi).info("Saved patch % (% instrument(s))",filename,self.list.size);
 },
 //------------------------------------------------------------------------------------------------------------------------
 // load patch
@@ -417,11 +429,16 @@ m_load_patch: {
 	| self,path | 
 	var patch, inst;
 
-	Log(\multi).debug("load_patch");
+	Log(\multi).info("Loading patch %",path);
 
-	self.m_init();
-
+	// read the file before m_init, which frees all current instruments
 	patch=CSVFileReader.read(path);
+	if ( patch == nil ) {
+		Log(\multi).error("Could not read patch %",path);
+	} {
+		Log(\multi).debug("load_patch read % lines",patch.size);
+		self.m_init(self.mygui,self.mappings,self.proto,self.lfo_mappings);
+	};
 
 	patch.do {
 		| line,index | 
@@ -444,7 +461,7 @@ m_load_patch: {
 			Log(\multi).debug("Set parameters");
 			inst.params.keysValuesDo {
 				| cont,val | 
-				mapping=self.mappings.m_get(cont);
+				mapping=inst.mappings.m_get(cont);
 				mapping[\lastval]=val;
 				mapping.func(val,inst);
 				mapping[\matched]=false;
@@ -474,7 +491,9 @@ m_load_patch: {
 			inst.seq_latch=(line[2]=="true");
 		});
 	};
-	Log(\multi).debug("load_patch done");
+	if ( patch != nil ) {
+		Log(\multi).info("Loaded patch % (% instrument(s))",path,self.inst_count);
+	};
 },
 //------------------------------------------------------------------------------------------------------------------------
 m_update_modulators: {
@@ -490,6 +509,7 @@ m_set_mute_ramp_times: {
 	| self, val | 
 
 	self.mute_ramp_time = val; 
+	Log(\multi).debug("Mute ramp time = %",val);
 	self.list.do {
 		|inst| 
 		inst.m_set_mute_ramp_time();

@@ -17,7 +17,7 @@
 	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
 
 		|   x | 
-		var l_controller,l_name,l_text,l_menu,l_bar,l_items,l_type;
+		var l_controller,l_name,l_text,l_menu,l_bar,l_items,l_type,l_help;
 
 		# z,l_controller = x;
 		l_name=l_controller[\name];
@@ -29,13 +29,21 @@
 		});
 		if (( l_name != nil && l_name != "" ), {
 
+			l_help=case
+			{ l_name.contains("par") } { "The parameter this LFO changes.\nChoose the blank entry for none" }
+			{ l_name.contains("wave") } { "Shape of the LFO.\nrand = smooth random, snh = stepped random" }
+			{ l_name.contains("rate") } { "Speed of the LFO, up to one cycle every 2 seconds" }
+			{ l_name.contains("lev") } { "How far the LFO moves the parameter.\n0 = no effect, 127 = about half its range either way" };
+
 			l_text=StaticText.new(l_panel,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 			l_text.font = Font("Monaco",10);
 			l_text.string_(l_name);
+			l_text.toolTip_(l_help);
 			if ((l_name == nil ), { l_text.visible_(false); });
 
 			l_text=StaticText.new(l_panel,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
 			l_text.string_("%".format(l_controller[\init]));
+			l_text.toolTip_(l_help);
 			l_text.font = Font("Monaco",10);
 			if ((l_name == nil ), { l_text.visible_(false); });
 
@@ -49,10 +57,12 @@
 				};
 				l_menu=gui.m_menu_proto().copy;
 				l_menu.addit(l_panel,Rect(0,0,88,20),l_name,l_items,\lfo_change);
+				l_menu.view.toolTip_(l_help);
 				gui.lfoparams.put(l_name,[ l_text,l_menu ]);
 			} {
 				l_bar=gui.m_hbar_proto().copy;
 				l_bar.addit(l_panel,Rect(0,0,88,20),l_name,gui.blue,\lfo_change);
+				l_bar.view.toolTip_(l_help);
 				l_bar.updateit(0.1);
 				gui.lfoparams.put(l_name,[ l_text,l_bar ]);
 			};

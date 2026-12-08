@@ -12,7 +12,7 @@
 		// notify dependants of change
 		name=self.m_name(p_num);
 
-		if ((name==nil), { "MIDI update failed name lookup".die; });
+		if ((name==nil), { Log(\midi).error("No control name for cc % (val % chan %)",p_num,p_val,p_chan); "MIDI update failed name lookup".die; });
 
 		if ((name=="REW"  && p_val == 127),{ self.shift1 = true; });
 		if ((name=="REW"  && p_val == 0),  { self.shift1 = false; });
@@ -26,6 +26,6 @@
 		if ((self.shift3 == true ), { name = "SHIFT_3+"++name; });
 
 		MyNotificationCenter.notify(\midi,\midi_in,Array.with(name,p_val));
-		Log(\midi,"% : %".format(name,p_val));
+		Log(\midi).debug("% : %",name,p_val);
 	};
 );

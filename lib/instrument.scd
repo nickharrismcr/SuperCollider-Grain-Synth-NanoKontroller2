@@ -67,6 +67,7 @@ m_init: {
 	self.multi=multi;
 	self.active=true;
 	self.id = self.multi.inst_count - 1;
+	Log(\instrument).debug("init id %",self.id);
 	self.params = Dictionary.new(80);
 	self.lfo_params = Dictionary.new(80);
 	self.sample_pos=0.5;
@@ -236,6 +237,8 @@ m_setcontrol_direct: {
 			mapping[\lastval]=val;
 			self.modulator.m_cc_change(param,val);
 			MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+		} {
+			Log(\instrument).warning("inst id % : unknown param [%]",self.id,name);
 		};
 	};
 },
@@ -402,6 +405,7 @@ m_toggle_mute: {
 	},{
 		self.mute=0.0;
 	});
+	Log(\instrument).debug("toggle mute % muted %",self.id,self.mute == 0);
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
 	self.out.set(\aux2lev,self.mute*self.aux2.linlin(0,127,0.0,1.0 ));
@@ -503,11 +507,12 @@ m_load_sound_file:{
 
 	|  self,filename | 
 
-	Log(\instrument).debug("load_sound_file %".format(filename));
+	Log(\instrument).debug("load_sound_file %",filename);
 	self.soundfilename=filename;
 	self.soundFile=SoundFile.openRead(self.soundfilename);
 	if ((self.soundFile == nil), {
-		Error("Could not find % ".format(f)).throw;
+		Log(\instrument).error("inst id % : could not open soundfile %",self.id,filename);
+		Error("Could not find % ".format(filename)).throw;
 	});
 	self.buf1=Buffer.readChannel(s,self.soundFile.path,0,-1,[0]);
 	if (( self.soundFile.numChannels == 2 ), {
@@ -523,7 +528,7 @@ m_load_sound_file:{
 	});
 
 	// TODO gui object should hold and manage sound file views
-	Log(\instrument).debug("load_sound_file set view");
+	Log(\instrument).debug("load_sound_file % channel(s), % frames, sample rate %",self.soundFile.numChannels,self.soundFile.numFrames,self.soundFile.sampleRate);
 	Log(\instrument).debug("load_sound_file set view");
 	self.soundFileView = SoundFileView.new(self.mygui.win, Rect(30, 160, 1300, 200))
 	.soundfile_(self.soundFile)
@@ -542,7 +547,7 @@ m_replace_soundfile: {
 
 	|  self,path | 
 
-	Log(\instrument).debug("replace_soundfile");
+	Log(\instrument).info("inst id % : replace soundfile with %",self.id,path);
 	self.m_load_sound_file(path);
 	self.grain.free;
 
@@ -565,6 +570,8 @@ m_load_scene: {
 		if ((params != nil ), {
 			self.params=params.deepCopy;
 			self.m_set_synth();
+		},{
+			Log(\instrument).debug("inst id % : scene slot % is empty",self.id,slot);
 		});
 		Log(\instrument).debug("f_load_scene done");
 	};
@@ -608,7 +615,7 @@ m_save_scene: {
 	slot=self.scene;
 	self.scenes.put(slot,self.params.deepCopy);
 	MyNotificationCenter.notify(\multi,\save_scene,self);
-	Log(\instrument).debug("m_save_scene done");
+	Log(\instrument).info("inst id % : saved scene %",self.id,slot+1);
 },
 //--------------------------------------------------------
 m_init_seq:{
@@ -627,6 +634,7 @@ m_init_seq:{
 m_toggle_seq: {
 	|  self,row,col,val | 
 	val=self.m_seq_get(row,col);
+	Log(\instrument).debug("inst id % : seq toggle row % col % => %",self.id,row,col,val.not);
 	self.seq_rows.do {
 		|  r | 
 		self.m_seq_set(r,col,false);
@@ -663,6 +671,7 @@ m_seq_tick: {
 				self.seq_step = rrand(1,self.seq_columns);
 			};
 			val=self.m_seq_val();
+			Log(\instrument).debug("inst id % : seq step % scene %",self.id,self.seq_step,val);
 			if ( ( val != 0 ), {
 				self.m_seq_mute(false);
 				self.m_load_scene(val - 1);
@@ -689,22 +698,26 @@ m_seq_val: {
 //--------------------------------------------------------
 m_set_seq_mode: {
 	|  self,mode | 
+	Log(\instrument).debug("inst id % : seq mode %",self.id,mode);
 	self.seq_mode = mode;
 },
 //--------------------------------------------------------
 m_toggle_seq_active: {
 	|  self | 
 	self.seq_active=self.seq_active.not;
+	Log(\instrument).debug("inst id % : seq active %",self.id,self.seq_active);
 	if (self.seq_active.not,{ self.seq_mute_target_lev = 1.0 ;}); 
 },
 //--------------------------------------------------------
 m_set_seq_steps: {
 	|  self,steps | 
+	Log(\instrument).debug("inst id % : seq steps %",self.id,steps);
 	self.seq_columns=steps;
 },
 //--------------------------------------------------------
 m_toggle_seq_latch: {
 	|  self | 
+	Log(\instrument).debug("inst id % : seq latch %",self.id,self.seq_latch.not);
 	self.seq_latch=self.seq_latch.not;
 },
 //--------------------------------------------------------
@@ -726,6 +739,8 @@ m_set_seq_tempo_division: {
 		'5',{ tpb = 80; },
 		'6',{ tpb = 96; }
 	);
+	if ( tpb == nil ) { Log(\instrument).warning("inst id % : unknown seq tempo division [%]",self.id,division); };
+	Log(\instrument).debug("inst id % : seq tempo division % (% ticks)",self.id,division,tpb);
 	self.seq_tick_counter = 0;
 	self.seq_ticks_per_beat = tpb;
 },
@@ -762,12 +777,14 @@ m_seq_mute: {
 m_set_seq_mute_ramp_up: {
 	|  self,val | 
 	self.seq_mute_ramp_up = val.linexp(0,100,0.01,10);
+	Log(\instrument).debug("inst id % : seq mute ramp up %",self.id,self.seq_mute_ramp_up);
 	self.grain.set(\mute_time_up,self.seq_mute_ramp_up);
 },
 //--------------------------------------------------------
 m_set_seq_mute_ramp_down: {
 	|  self,val | 
 	self.seq_mute_ramp_down = val.linexp(0,100,0.01,10);
+	Log(\instrument).debug("inst id % : seq mute ramp down %",self.id,self.seq_mute_ramp_down);
 	self.grain.set(\mute_time_down,self.seq_mute_ramp_down);
 },
 //--------------------------------------------------------

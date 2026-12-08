@@ -13,6 +13,7 @@
 
 	l_vst_browser_button=Button.new(l_panel,Rect(10,10,70,20));
 	l_vst_browser_button.font = Font("Monaco",10);
+	l_vst_browser_button.toolTip_("Choose a VST plugin to use as the effect");
 	l_vst_browser_button.states_([[ "Browse", Color.white, Color.black ]]);
 	l_vst_browser_button.action={
 		|view|
@@ -21,6 +22,7 @@
 
 	l_vst_gui_button=Button.new(l_panel,Rect(10,10,70,20));
 	l_vst_gui_button.font = Font("Monaco",10);
+	l_vst_gui_button.toolTip_("Open the VST plugin's own window");
 	l_vst_gui_button.states_([[ "GUI", Color.white, Color.black ]]);
 	l_vst_gui_button.action={
 		|view|

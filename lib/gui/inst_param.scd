@@ -19,10 +19,11 @@
 	l_cont_list.sort( { |a,b| a[0] < b[0] }).do ({
 
 		|   x | 
-		var l_controller,l_name,l_text,l_bar,l_ccname;
+		var l_controller,l_name,l_text,l_bar,l_ccname,l_help;
 
 		l_controller=x[1];
 		l_name=l_controller[\name];
+		l_help=l_controller[\help] ? "";
 		l_ccname=gui.mappings.m_get_param(l_name);
 
 		if ((l_counter == 0 ), {
@@ -33,10 +34,12 @@
 		l_text=StaticText.new(l_panel,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 		l_text.font = Font("Monaco",10);
 		l_text.string_(l_name);
+		l_text.toolTip_(l_help);
 		if ((l_name == nil ), { l_text.visible_(false); });
 
 		l_text=StaticText.new(l_panel,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
 		l_text.string_("%".format(l_controller[\init]));
+		l_text.toolTip_(l_help ++ "\nClick: step down\nRight click: step up");
 		l_text.font = Font("Monaco",10);
 		l_text.mouseDownAction={
 		|   view,x,y,modifiers,buttonNumber,clickCount | 
@@ -48,6 +51,7 @@
 			Log(\gui).debug("Add %".format(l_name));
 			l_bar=gui.m_hbar_proto().copy;
 			l_bar.addit(l_panel,Rect(0,0,88,20),l_ccname,gui.blue,\control_change);
+			l_bar.view.toolTip_(l_help);
 			l_bar.updateit(0.5);
 		});
 		gui.params.put(l_name,[ l_text,l_bar ]);

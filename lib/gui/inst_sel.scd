@@ -12,6 +12,7 @@
 		var l_item;
 		l_item=StaticText.new(l_inst_item_panel,50@20).background_(gui.blue).string_("inst %".format(i+1)).align_(\center);
 		l_item.font = Font("Monaco",10);
+		l_item.toolTip_("Click: select instrument %\nRight click: mute\nCtrl + right click: solo\n\nClick the first empty one to add a copy of the current instrument".format(i+1));
 		l_item.mouseDownAction={
 			|   view,x,y,modifiers,buttonNumber,clickCount,inst | 
 			if (( buttonNumber == 0 ),{
