@@ -258,7 +258,7 @@ Hold the mouse over any control to see what it does. All values go from 0 to 127
 | **inst 1-8** | Click to select an instrument, right click to mute, Ctrl + right click to solo. Click the first empty one to add an instrument, starting with the current one's sample and sound |
 | **scene 1-16** | Right click to store the current sound, click to recall it. Scenes don't change the instrument's level |
 | **Sequence**, **Step Time** | Solo each instrument in turn, and how many seconds to stay on each. When you turn it off, the last one stays soloed: Ctrl + right click it to hear the others again |
-| **Mute Ramp Time** | Fade time in seconds for mutes, solos and level changes |
+| **Mute Ramp Time** | Fade time in seconds for mutes, solos and level and send changes. Fades are even in loudness and take the whole time. Press Enter after typing a value |
 | **Scale** | Scale the `pitch` knob steps through, for all instruments: i-iv-v (root, fourth and fifth), chromatic, major, minor, pentatonics, blues, modes and more. Changing it retunes every instrument straight away, keeping the knob where it is |
 | **BPM** | Tempo of the step sequencers |
 
@@ -483,7 +483,6 @@ Then, in its `doesNotUnderstand` method, add this just before `^nil`:
 
 - **nanoKONTROL2 buttons, Mixer and effects:** they do nothing even when MIDI is turned on, because `lib/multi.scd` replaces their event handler.
 - **BPM at startup:** the box says 60, but the sequencers run at 30 until you change it.
-- **Mute Ramp Time at startup:** the box says 1, but it's 2 until you change it.
 - **Code tab:** there are 64 squares, but the last 14 can't store anything.
 - **`live/lambda_par3.scd`:** it sets a parameter called `vol`, which doesn't exist. It should be `volume`.
 - **`live/lfo.scd`:** it uses the variable `t`, which breaks the BPM control.

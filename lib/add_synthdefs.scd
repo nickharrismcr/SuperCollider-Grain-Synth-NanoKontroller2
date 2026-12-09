@@ -166,17 +166,21 @@
 		volmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,modgate=1.0|
 		var inp,nl,nr,bal;
 		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
-		var lagvolmod,modvol,rampgate;
+		var rampgate,fade;
 		inp=In.ar(in,2)/2 ;
+		// move to a new level over muteramp seconds, evenly in dB, with -60 dB as silence.
+		// ( Lag got most of the way in the first tenth of the time, so long ramps sounded immediate )
+		fade={ |level|
+			var db=VarLag.kr(level.max(0).ampdb.max(-60),muteramp);
+			db.dbamp*(db > -59.9);
+		};
 		// the *mod inputs are lfo offsets. they skip the mute ramp, lagged only enough to smooth the 20 Hz updates.
 		// modgate is 0 when muted, and ramps like the levels so the offsets fade out with them
-		rampgate=Lag.kr(modgate,muteramp);
-		lagvolmod=Lag.kr(volmod,0.05)*rampgate;
-		modvol=(vol+lagvolmod).max(0);
-		rampvol=(Lag.kr(vol,muteramp)+lagvolmod).max(0);
-		rampaux=(Lag.kr(auxlev,muteramp)+(Lag.kr(auxmod,0.05)*rampgate)).max(0);
-		rampaux2=(Lag.kr(aux2lev,muteramp)+(Lag.kr(aux2mod,0.05)*rampgate)).max(0);
-		rampaux3=(Lag.kr(aux3lev,muteramp)+(Lag.kr(aux3mod,0.05)*rampgate)).max(0);
+		rampgate=fade.(modgate);
+		rampvol=(fade.(vol)+(Lag.kr(volmod,0.05)*rampgate)).max(0);
+		rampaux=(fade.(auxlev)+(Lag.kr(auxmod,0.05)*rampgate)).max(0);
+		rampaux2=(fade.(aux2lev)+(Lag.kr(aux2mod,0.05)*rampgate)).max(0);
+		rampaux3=(fade.(aux3lev)+(Lag.kr(aux3mod,0.05)*rampgate)).max(0);
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		// lagged for the same reason, when an lfo moves them
@@ -188,10 +192,11 @@
 		lev_peak=K2A.ar(Peak.ar(nl, lev_delimp).lag(0, 3));
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
+		// sends are after the level, so they fade with it on mute and level changes
 		Out.ar(out,lpf*rampvol);
-		Out.ar(aux,modvol*lpf*rampaux);
-		Out.ar(aux2,modvol*lpf*rampaux2);
-		Out.ar(aux3,modvol*lpf*rampaux3);
+		Out.ar(aux,rampvol*lpf*rampaux);
+		Out.ar(aux2,rampvol*lpf*rampaux2);
+		Out.ar(aux3,rampvol*lpf*rampaux3);
 			
 
 	}).add;

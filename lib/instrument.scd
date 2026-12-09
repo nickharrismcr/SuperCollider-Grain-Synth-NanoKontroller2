@@ -333,7 +333,8 @@ m_setvol: {
 		});
 	},{
 		self.vol = val;
-		self.out.set(\vol,self.vol.linlin(0,127,0.0,1.0 ));
+		// stays silent if muted
+		self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -431,10 +432,8 @@ m_toggle_mute: {
 		self.mute=0.0;
 	});
 	Log(\instrument).debug("toggle mute % muted %",self.id,self.mute == 0);
+	// the sends follow the level in the out synth, so they fade out with it
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
-	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-	self.out.set(\aux2lev,self.mute*self.aux2.linlin(0,127,0.0,1.0 ));
-	self.out.set(\aux3lev,self.mute*self.aux3.linlin(0,127,0.0,1.0 ));
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -447,10 +446,8 @@ m_set_mute: {
 	},{
 		self.mute=1.0;
 	});
+	// the sends follow the level in the out synth, so they fade out with it
 	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
-	self.out.set(\auxlev,self.mute*self.aux.linlin(0,127,0.0,1.0 ));
-	self.out.set(\aux2lev,self.mute*self.aux2.linlin(0,127,0.0,1.0 ));
-	self.out.set(\aux3lev,self.mute*self.aux3.linlin(0,127,0.0,1.0 ));
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------

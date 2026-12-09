@@ -177,7 +177,7 @@
 	gui.mute_ramp_box=l_ramp_time;
 	l_ramp_time.step_(1);
 	l_ramp_time.scroll_step_(1);
-	l_ramp_time.value_(1);
+	l_ramp_time.value_(gui.multi.mute_ramp_time);
 	l_ramp_time.clipLo_(0);
 	l_ramp_time.clipHi_(20);
 	l_ramp_time.background = gui.darkblue;
