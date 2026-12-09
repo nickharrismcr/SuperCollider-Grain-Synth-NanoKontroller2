@@ -343,7 +343,7 @@ Good ones to start with:
 **Save** stores all the instruments with their samples, scenes, sequences, LFOs and mixer settings, plus the shared effects, the tempo, the scale and the VST effect. It doesn't store the Code tab.
 
 - **The sample itself isn't saved, only its location.** Keep samples where they are.
-- **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together.
+- **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together, and load the patch file, not the `.vst` one. The VST opens once the samples have loaded, which takes a few seconds with long samples: the post window says `Loaded VST` when it's ready.
 - **Loading replaces all the current instruments.** If one of the patch's samples is missing, loading stops there, and the instruments you had are gone.
 - Patches from older versions still load.
 

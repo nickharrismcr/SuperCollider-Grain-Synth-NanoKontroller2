@@ -119,7 +119,11 @@ m_init: {
 		self.vst_controller.browse;
 	});
 	MyNotificationCenter.register( \gui, \vst_gui, this, {
-		self.vst_controller.editor;
+		if ( self.vst_controller.isOpen ) {
+			self.vst_controller.editor;
+		} {
+			Log(\multi).warning("No VST open yet: choose one with Browse, or wait for a patch's VST to open");
+		};
 	});
 
 	Log(\multi).debug("init done");
@@ -670,13 +674,25 @@ m_load_patch: {
 	| self,path | 
 	var patch, inst, version, active, soloed, vst;
 
-	Log(\multi).info("Loading patch %",path);
-
 	// read the file before m_init, which frees all current instruments
 	patch=CSVFileReader.read(path);
-	if ( patch == nil ) {
-		Log(\multi).error("Could not read patch %",path);
-	} {
+	case
+	{ patch == nil } {
+		Log(\multi).debug("Could not read patch %",path);
+		self.mygui.m_alert("Load patch","Could not read\n%".format(path));
+	}
+	// patches start with a # line, or a * line before version 2. anything else ( like the .vst settings file ) would remove all the instruments
+	{ (patch.size == 0) or: { [ "#", "*" ].includesEqual(patch[0][0]).not } } {
+		Log(\multi).debug("Not a patch file %",path);
+		self.mygui.m_alert("Load patch",if ( path.endsWith(".vst") ) {
+			"% holds a patch's VST settings, not a patch.\n\nLoad % instead: its VST settings load with it.".format(path.basename,path.basename.drop(-4))
+		} {
+			"% is not a patch file.".format(path.basename)
+		});
+		patch=nil;
+	}
+	{
+		Log(\multi).info("Loading patch %",path);
 		Log(\multi).debug("load_patch read % lines",patch.size);
 		self.m_init(self.mygui,self.mappings,self.proto,self.lfo_mappings);
 		// patches saved before scales could be chosen have no scale line, and used the first one
@@ -718,7 +734,8 @@ m_load_patch: {
 		self.list.do { | inst | inst.m_store_parameters(); };
 		if ( version != nil ) {
 			self.m_set_instrument(active);
-			self.m_load_vst(vst,path++".vst");
+			// the server is still reading the samples. a plugin opened before it finishes never opens, so wait for it
+			fork({ s.sync; self.m_load_vst(vst,path++".vst"); },AppClock);
 			self.mygui.m_update_settings();
 		};
 		Log(\multi).info("Loaded patch % (% instrument(s))",path,self.inst_count);
@@ -732,6 +749,7 @@ m_load_vst: {
 	if ( plugin == nil ) {
 		if ( self.vst_controller.isOpen ) { self.vst_controller.close; };
 	} {
+		Log(\multi).info("Opening VST %",plugin);
 		self.vst_controller.open(plugin,editor:true,action:{
 			| vst,ok |
 			if ( ok ) {

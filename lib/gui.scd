@@ -585,6 +585,28 @@ m_update_gui_sequencer: {
 
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
+// show a message in a small window in front of the main one, closed with OK
+m_alert: {
+	|  self, title, text |
+	{
+		var w=620, h=180, centre=self.win.bounds.center, alert, ok;
+		alert=Window.new(title,Rect(centre.x-(w/2),centre.y-(h/2),w,h),false);
+		alert.background=self.grey;
+		alert.alwaysOnTop=true;
+		StaticText.new(alert,Rect(20,15,w-40,h-75))
+			.string_(text)
+			.stringColor_(Color.white)
+			.font_(Font("Monaco",16))
+			.align_(\topLeft);
+		ok=Button.new(alert,Rect((w-90)/2,h-50,90,30));
+		ok.states_([[ "OK", Color.white, Color.black ]]);
+		ok.font=Font("Monaco",14);
+		ok.action={ alert.close; };
+		alert.front;
+		ok.focus(true);
+	}.defer;
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
 m_update_levels: {
 	|  self, id,amp,peak | 
 	self.level_meters.at(id).value = amp;
