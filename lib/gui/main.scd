@@ -4,7 +4,7 @@
     var l_randomize_button, l_load_patch_button, l_save_patch_button;
 	var l_record_button, l_load_file_button, l_reset_button;
 	var l_play_from_disk_button;
-	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label;
+	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label,l_scale_label;
 	var l_sequence_insts_button,l_sequence_insts_time,l_sequence_insts_time_label;
 
 // main functions
@@ -117,13 +117,13 @@
 		MyNotificationCenter.notify(\gui,\reset);
 	};
 
-	l_bpm_label = StaticText.new(gui.win,Rect(1070,5,30,20));
+	l_bpm_label = StaticText.new(gui.win,Rect(1200,5,30,20));
 	l_bpm_label.background = gui.grey;
 	l_bpm_label.toolTip_("Tempo of the step sequencers");
 	l_bpm_label.stringColor = Color.white;
 	l_bpm_label.string = "BPM";
 
-	l_bpm = NumberBox.new(gui.win,Rect(1120,5,40,20));
+	l_bpm = NumberBox.new(gui.win,Rect(1250,5,40,20));
 	gui.bpm_box=l_bpm;
 	l_bpm.step_(1);
 	l_bpm.value_(60.0);
@@ -155,6 +155,17 @@
 		|   view | 
 		MyNotificationCenter.notify(\gui,\mute_ramp_time_change,view.value);
 	};
+
+	l_scale_label = StaticText.new(gui.win,Rect(1010,5,40,20));
+	l_scale_label.background = gui.grey;
+	l_scale_label.toolTip_("Scale the pitch knob steps through, for all instruments");
+	l_scale_label.stringColor = Color.white;
+	l_scale_label.string = "Scale";
+
+	gui.scale_menu=gui.m_menu_proto().copy;
+	gui.scale_menu.addit(gui.win,Rect(1055,5,125,20),"scale",gui.multi.scales.collect { |item| item[0] },\scale_change);
+	gui.scale_menu.view.toolTip_("Scale the pitch knob steps through, for all instruments");
+	gui.scale_menu.updateit(gui.multi.scale);
 
 	l_sequence_insts_button=Button.new(gui.win,Rect(500,5,70,20));
 	l_sequence_insts_button.states_([[ "Sequence", Color.white, Color.black ],[ "Sequence", Color.black, Color.white ]]);

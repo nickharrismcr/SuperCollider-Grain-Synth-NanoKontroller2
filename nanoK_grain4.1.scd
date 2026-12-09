@@ -34,7 +34,8 @@ var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
 // constants
 //-------------------------------------------------------------------------------------------------------------------------
 g_default_soundfile="D:/samples/saw.wav";
-g_scale = [ 0, 5, 7 ];
+// startup scale for the pitch knob, one of the names in scales in lib/multi.scd
+g_scale = "i-iv-v";
 g_logs = [ \main, \gui, \multi, \instrument, \midi, \modulator, \notification, \api ];
 g_log_level = \info;
 g_log_to_file = false;
@@ -560,13 +561,13 @@ f={
 	f_add_synthdefs.();
 	Log(\main).debug("SynthDefs added");
 	g_mappings.m_init();
-	g_mappings.m_set_scale(g_scale);
 	g_fx_mappings.m_init();
 	g_fx2_mappings.m_init();
 	g_lfo_mappings.m_init();
 	Log(\main).debug("Mappings initialised");
 	g_instrument.m_init(g_gui,g_mappings,g_multi);
 	g_multi.m_init(g_gui,g_mappings,g_instrument,g_lfo_mappings);
+	g_multi.m_set_scale(g_scale);
 	g_gui.m_init(g_multi,g_mappings,g_fx_mappings,g_fx2_mappings,g_lfo_mappings);
 	Log(\main).debug("GUI initialised");
 	x.minit(g_multi);

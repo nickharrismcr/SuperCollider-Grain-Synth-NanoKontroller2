@@ -32,6 +32,28 @@ inst_seq:false,
 inst_seq_step:0,
 inst_seq_step_time:1,
 vst_controller:nil,
+// scales for the pitch knob : [ name, semitones above the root ]
+// the first is the one used before scales could be chosen, and for patches saved then
+scales:[
+	[ "i-iv-v", [ 0, 5, 7 ] ],
+	[ "chromatic", [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 ] ],
+	[ "major", [ 0, 2, 4, 5, 7, 9, 11 ] ],
+	[ "minor", [ 0, 2, 3, 5, 7, 8, 10 ] ],
+	[ "harmonic minor", [ 0, 2, 3, 5, 7, 8, 11 ] ],
+	[ "major pentatonic", [ 0, 2, 4, 7, 9 ] ],
+	[ "minor pentatonic", [ 0, 3, 5, 7, 10 ] ],
+	[ "blues", [ 0, 3, 5, 6, 7, 10 ] ],
+	[ "dorian", [ 0, 2, 3, 5, 7, 9, 10 ] ],
+	[ "phrygian", [ 0, 1, 3, 5, 7, 8, 10 ] ],
+	[ "lydian", [ 0, 2, 4, 6, 7, 9, 11 ] ],
+	[ "mixolydian", [ 0, 2, 4, 5, 7, 9, 10 ] ],
+	[ "whole tone", [ 0, 2, 4, 6, 8, 10 ] ],
+	[ "fifths", [ 0, 7 ] ],
+	[ "octaves", [ 0 ] ]
+],
+scale:"i-iv-v",
+// rate ratios the pitch knob picks from, built from scale by m_set_scale
+scale_ratios:nil,
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
@@ -85,6 +107,10 @@ m_init: {
 	MyNotificationCenter.register( \gui, \seq_step_time_change, this, {
 		| val |
 		self.m_set_seq_step_time(val);
+	});
+	MyNotificationCenter.register( \gui, \scale_change, this, {
+		| ccname, name |
+		self.m_set_scale(name);
 	});
 	MyNotificationCenter.register( \gui, \vst_browse, this, {
 		self.vst_controller.browse;
@@ -470,6 +496,7 @@ m_save_patch: {
 	patchfile.write("#,bpm,%\n".format(self.bpm));
 	patchfile.write("#,mute_ramp_time,%\n".format(self.mute_ramp_time));
 	patchfile.write("#,seq_step_time,%\n".format(self.inst_seq_step_time));
+	patchfile.write("#,scale,%\n".format(self.scale));
 	patchfile.write("#,soloed,%\n".format(self.soloed));
 	patchfile.write("#,active,%\n".format(self.active));
 	self.fx_params.keysValuesDo { | name,val | patchfile.write("&,fx,%,%\n".format(name,val)); };
@@ -537,6 +564,8 @@ m_load_patch: {
 	} {
 		Log(\multi).debug("load_patch read % lines",patch.size);
 		self.m_init(self.mygui,self.mappings,self.proto,self.lfo_mappings);
+		// patches saved before scales could be chosen have no scale line, and used the first one
+		self.m_set_scale(self.scales[0][0]);
 	};
 
 	patch.do {
@@ -595,6 +624,7 @@ m_load_patch: {
 				\bpm, { MyNotificationCenter.notify(\gui,\bpm_change,Array.with(line[2].asFloat)); },
 				\mute_ramp_time, { self.m_set_mute_ramp_times(line[2].asFloat); },
 				\seq_step_time, { self.m_set_seq_step_time(line[2].asFloat); },
+				\scale, { self.m_set_scale(line[2]); },
 				\soloed, { soloed=line[2].asInteger; },
 				\active, { active=line[2].asInteger; },
 				\vst, { vst=line[2]; }
@@ -679,7 +709,30 @@ m_toggle_sequence: {
 m_set_seq_step_time: {
 	| self,val |
 	Log(\multi).debug("Sequence step time = %".format(val));
-	self.inst_seq_step_time = val; 
+	self.inst_seq_step_time = val;
+},
+//------------------------------------------------------------------------------------------------------------------------
+// choose the scale the pitch knob steps through, by name from scales, and requantise every instrument's pitch
+m_set_scale: {
+	| self,name |
+	var entry,midi;
+	var tonic=60, octaves=10;
+
+	entry=self.scales.detect { |item| item[0] == name };
+	if ( entry == nil ) {
+		Log(\multi).warning("Unknown scale [%], using %",name,self.scales[0][0]);
+		entry=self.scales[0];
+	};
+	self.scale=entry[0];
+	midi=Array.fill(octaves, { |i| entry[1] + (12 * i) + 12 }).flat;
+	self.scale_ratios=midi.midicps / tonic.midicps;
+	Log(\multi).debug("Scale = % %",self.scale,entry[1]);
+
+	self.list.do {
+		| inst |
+		var mapping=inst.mappings.m_get(inst.mappings.m_get_param("pitch"));
+		if ( mapping != nil ) { mapping.func(mapping[\lastval],inst); };
+	};
 },
 //------------------------------------------------------------------------------------------------------------------------
 m_seq_step: {

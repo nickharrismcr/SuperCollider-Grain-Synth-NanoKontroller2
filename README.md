@@ -259,6 +259,7 @@ Hold the mouse over any control to see what it does. All values go from 0 to 127
 | **scene 1-16** | Right click to store the current sound, click to recall it. Scenes don't change the instrument's level |
 | **Sequence**, **Step Time** | Solo each instrument in turn, and how many seconds to stay on each. When you turn it off, the last one stays soloed: Ctrl + right click it to hear the others again |
 | **Mute Ramp Time** | Fade time in seconds for mutes, solos and level changes |
+| **Scale** | Scale the `pitch` knob steps through, for all instruments: i-iv-v (root, fourth and fifth), chromatic, major, minor, pentatonics, blues, modes and more. Changing it retunes every instrument straight away, keeping the knob where it is |
 | **BPM** | Tempo of the step sequencers |
 
 The waveform shows the selected instrument's sample, the part of it being used, and where it is playing.
@@ -330,14 +331,14 @@ Good ones to start with:
 
 - **position** chooses which part of the sample you hear, and **scan width** and **scan rate** sweep through it.
 - **grain rate** and **grain duration** set the texture, from separate clicks to a smooth drone.
-- **pitch** moves in steps of a scale (see [Settings](#settings)).
+- **pitch** moves in steps of the scale chosen in the **Scale** menu at the top of the window.
 - The **jitter** parameters add randomness.
 
 `volume` is the dry sound only, so turning it down leaves just the delay and reverb. `master vol` is the whole instrument, and is the same as its level in the mixer.
 
 ## Patches
 
-**Save** stores all the instruments with their samples, scenes, sequences, LFOs and mixer settings, plus the shared effects, the tempo and the VST effect. It doesn't store the Code tab.
+**Save** stores all the instruments with their samples, scenes, sequences, LFOs and mixer settings, plus the shared effects, the tempo, the scale and the VST effect. It doesn't store the Code tab.
 
 - **The sample itself isn't saved, only its location.** Keep samples where they are.
 - **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together.
@@ -439,7 +440,7 @@ These are near the top of `nanoK_grain4.1.scd`:
 | Setting | Does |
 |---|---|
 | `g_default_soundfile` | Sample to start with. If you choose another when asked, that is saved in `default_sample.txt` and used instead. Delete that file to go back |
-| `g_scale` | Notes that `pitch` can use, in semitones. `[0, 5, 7]` is root, fourth and fifth |
+| `g_scale` | Scale to start with, by name, such as `"major"`. The names and their notes are in `scales` in `lib/multi.scd`, where you can add your own |
 | `g_log_level` | How much to log: `\error`, `\warning`, `\info` or `\debug` |
 | `g_log_to_file`, `g_log_file` | Log to a file instead of the post window, and where it is |
 

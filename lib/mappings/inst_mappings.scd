@@ -4,7 +4,6 @@
 
 mappings:nil,
 groups:nil,
-ratios:nil,
 m_init: {
 	|  self | 
 
@@ -117,13 +116,15 @@ m_init: {
 			group:3,
 			order:7,
 			name:"pitch",
-			help:"Pitch of the grains, in steps of the scale\nset by g_scale in the main script",
+			help:"Pitch of the grains, in steps of the scale\nchosen in the Scale menu",
 			lastval:0,
 			matched:false,
 			init:67,
 			func:{
 				|ev,val,inst|
-				inst.sample_rate=self.ratios.at(val.linlin(0,127,0.001,self.ratios.size ).asInteger);
+				// set by multi.m_set_scale. min stops 127 running off the end
+				var ratios=inst.multi.scale_ratios;
+				inst.sample_rate=ratios.at(val.linlin(0,127,0.001,ratios.size ).asInteger.min(ratios.size-1));
 				inst.grain.set(\rate, inst.sample_rate + inst.fine_rate);
 			},
 
@@ -798,17 +799,5 @@ m_get_group: {
 m_get_param: {
 	|  self,key | 
 	self.params[key];
-},
-m_set_scale: {
-	// pitch quantization
-	|  self,scale_degrees | 
-	var tonic = 60;
-	var octaves = 10;
-	var scaleMIDI = Array.fill(octaves, { |i|
-		scale_degrees + (12 * i)+12;
-	}).flat;
-	var scaleFrequencies = scaleMIDI.midicps;
-	var tonicFreq = tonic.midicps;
-	self.ratios = scaleFrequencies / tonicFreq;
 }
 );

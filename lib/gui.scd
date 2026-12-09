@@ -187,6 +187,7 @@ m_update_settings:{
 		self.bpm_box.value_(self.multi.bpm);
 		self.mute_ramp_box.value_(self.multi.mute_ramp_time);
 		self.seq_step_time_box.value_(self.multi.inst_seq_step_time);
+		self.scale_menu.updateit(self.multi.scale);
 	}.defer;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
