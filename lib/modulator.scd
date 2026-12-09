@@ -63,6 +63,26 @@
         self.lfos[index].wave=select;
         self.lfos[index].lfo_synth.set(\select,select);
     },
+    // stop every lfo moving its target, and put the targets back to their own values
+    m_clear_targets:{
+        |self|
+        self.lfos.do {
+            |lfo|
+            if ( lfo.target_param != "" ) {
+                self.parent_inst.m_add_lfo(lfo.target_param,0);
+                lfo.target_param="";
+            };
+        };
+    },
+    // free the lfo synths and buses
+    m_free:{
+        |self|
+        self.lfos.do {
+            |lfo|
+            lfo.lfo_synth.free;
+            lfo.lfo_bus.free;
+        };
+    },
     m_update:{
         |self|
         self.lfos.do {

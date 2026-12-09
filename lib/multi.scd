@@ -54,6 +54,8 @@ scales:[
 scale:"i-iv-v",
 // rate ratios the pitch knob picks from, built from scale by m_set_scale
 scale_ratios:nil,
+// a copied instrument's patch lines, split into fields, or nil. see m_copy_instrument
+clipboard:nil,
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
@@ -66,6 +68,7 @@ m_init: {
 		inst.rev.free;
 		inst.del.free;
 		inst.out.free;
+		inst.modulator.m_free();
 		MyNotificationCenter.unregister(\gui, \control_change, inst);
 		MyNotificationCenter.unregister(\gui, \control_step, inst);
 		MyNotificationCenter.unregister( \midi, \midi_in, inst);
@@ -509,44 +512,156 @@ m_save_patch: {
 		});
 	};
 	self.list.do {
-		| inst,inst_index | 
-		patchfile.write("*,%,%\n".format(inst_index,inst.soundfilename));
-		inst.params.keysValuesDo {
-			| key,value | 
-			patchfile.write("+,%,%,%\n".format(inst_index,key,value));
-		};
-		patchfile.write("@,\n");
-		( inst.scenes != nil).if {
-			inst.scenes.do {
-				| scene,scene_index | 
-				( scene != nil ).if {
-					scene.keysValuesDo {
-						| key,value | 
-						patchfile.write("=,%,%,%,%\n".format(inst_index,scene_index,key,value));
-					};
-				};
-			};
-		};
-		patchfile.write(":,%,%\n".format(inst_index,inst.seq_mode.asString));
-		patchfile.write("?,%,%\n".format(inst_index,inst.seq_latch.asString));
-		inst.sequencer.rowsDo {
-			| row,irow | 
-			row.do {
-				| val,col | 
-				patchfile.write("!,%,%,%,%\n".format(inst_index,irow,col,val));
-			};
-		};
-		inst.m_patch_settings().do {
-			| setting |
-			patchfile.write("$,%,%,%\n".format(inst_index,setting[0],setting[1]));
-		};
-		inst.modulator.settings.keysValuesDo {
-			| name,val |
-			patchfile.write("~,%,%,%\n".format(inst_index,name,val));
-		};
+		| inst,inst_index |
+		self.m_instrument_lines(inst,inst_index).do { | line | patchfile.write(line++"\n"); };
 	};
 	patchfile.close;
 	Log(\multi).info("Saved patch % (% instrument(s))",filename,self.list.size);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// one instrument's patch lines ( * + @ = : ? ! $ ~ ), as strings without line ends. used by save and copy
+m_instrument_lines: {
+
+	| self,inst,inst_index |
+	var lines=List.new;
+
+	lines.add("*,%,%".format(inst_index,inst.soundfilename));
+	inst.params.keysValuesDo {
+		| key,value |
+		lines.add("+,%,%,%".format(inst_index,key,value));
+	};
+	lines.add("@,");
+	( inst.scenes != nil).if {
+		inst.scenes.do {
+			| scene,scene_index |
+			( scene != nil ).if {
+				scene.keysValuesDo {
+					| key,value |
+					lines.add("=,%,%,%,%".format(inst_index,scene_index,key,value));
+				};
+			};
+		};
+	};
+	lines.add(":,%,%".format(inst_index,inst.seq_mode.asString));
+	lines.add("?,%,%".format(inst_index,inst.seq_latch.asString));
+	inst.sequencer.rowsDo {
+		| row,irow |
+		row.do {
+			| val,col |
+			lines.add("!,%,%,%,%".format(inst_index,irow,col,val));
+		};
+	};
+	inst.m_patch_settings().do {
+		| setting |
+		lines.add("$,%,%,%".format(inst_index,setting[0],setting[1]));
+	};
+	inst.modulator.settings.keysValuesDo {
+		| name,val |
+		lines.add("~,%,%,%".format(inst_index,name,val));
+	};
+	lines.asArray;
+},
+//------------------------------------------------------------------------------------------------------------------------
+// apply one instrument patch line ( + @ = : ? ! $ ~ ), split into fields, to inst. used by load and paste
+m_apply_instrument_line: {
+
+	| self,inst,line |
+	var cont,val,scene,mapping,row,col;
+
+	switch ( line[0],
+		"+", {
+			cont=line[2];
+			val=line[3].asInteger;
+			inst.params.put(cont,val);
+		},
+		"@", {
+			Log(\multi).debug("Set parameters");
+			inst.params.keysValuesDo {
+				| cont,val |
+				mapping=inst.mappings.m_get(cont);
+				mapping[\lastval]=val;
+				mapping.func(val,inst);
+				mapping[\matched]=false;
+				MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
+			};
+		},
+		"=", {
+			scene=line[2].asInteger;
+			cont=line[3];
+			val=line[4].asInteger;
+			if (( inst.scenes[scene] == nil ),{
+				inst.scenes[scene] = Dictionary.new();
+			});
+			inst.scenes[scene].put(cont,val);
+			MyNotificationCenter.notify(\multi,\load_scene,inst);
+		},
+		"!", {
+			row=line[2].asInteger;
+			col=line[3].asInteger;
+			inst.m_seq_set(row,col,(line[4]=="true"));
+		},
+		":", { inst.seq_mode=line[2].asSymbol; },
+		"?", { inst.seq_latch=(line[2]=="true"); },
+		"$", { inst.m_set_patch_setting(line[2],line[3]); },
+		"~", {
+			val=line[3];
+			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; };
+			inst.m_setcontrol_direct(line[2],val);
+		}
+	);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// copy the selected instrument : its sample and all its settings except mute. true if copied
+m_copy_instrument: {
+
+	| self |
+	var inst=self.m_active();
+
+	if ( inst == nil ) {
+		Log(\multi).warning("No instrument to copy");
+		false;
+	} {
+		// it can have been changed by live code since it was last stored
+		inst.m_store_parameters();
+		self.clipboard=self.m_instrument_lines(inst,self.active).collect { | line | line.split($,) }.reject {
+			| line | (line[0]=="$") && (line[2]=="mute")
+		};
+		Log(\multi).info("Copied instrument % (%)",self.active+1,inst.soundfilename.basename);
+		true;
+	};
+},
+//------------------------------------------------------------------------------------------------------------------------
+// replace the selected instrument's sample and settings with the copied ones, then empty the clipboard. true if pasted
+m_paste_instrument: {
+
+	| self |
+	var inst=self.m_active();
+	var filename;
+
+	case
+	{ self.clipboard == nil } { Log(\multi).warning("Nothing copied to paste"); false; }
+	{ inst == nil } { Log(\multi).warning("No instrument to paste into"); false; }
+	{
+		filename=self.clipboard[0][2];
+		if ( filename != inst.soundfilename ) {
+			inst.m_replace_soundfile(filename);
+			// the new grain synth has its own mute ramps : make the $ lines below set them
+			inst.seq_mute_ramp_up=nil;
+			inst.seq_mute_ramp_down=nil;
+		};
+		inst.m_reset_lfos();
+		inst.scenes=Array.fill(16,nil);
+		self.clipboard.do { | line | self.m_apply_instrument_line(inst,line); };
+		inst.m_store_parameters();
+
+		self.m_load_active_parameters();
+		self.m_update_gui_grain_display();
+		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
+		Log(\multi).info("Pasted into instrument % (%)",self.active+1,filename.basename);
+		// a copy pastes once
+		self.clipboard=nil;
+		true;
+	};
 },
 //------------------------------------------------------------------------------------------------------------------------
 // load patch
@@ -569,9 +684,8 @@ m_load_patch: {
 	};
 
 	patch.do {
-		| line,index | 
-		var filename,cont,val,scene,mapping;
-		var row,col,seq_val;
+		| line,index |
+		var filename;
 
 		if (( line[0]=="*" ), {
 			filename = line[2];
@@ -580,44 +694,9 @@ m_load_patch: {
 			inst.scenes=Array.fill(16,nil);
 			MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 		});
-		if (( line[0]=="+"),{
-			cont=line[2];
-			val=line[3].asInteger;
-			inst.params.put(cont,val);
-		});
-		if (( line[0] == "@" ),{
-			Log(\multi).debug("Set parameters");
-			inst.params.keysValuesDo {
-				| cont,val | 
-				mapping=inst.mappings.m_get(cont);
-				mapping[\lastval]=val;
-				mapping.func(val,inst);
-				mapping[\matched]=false;
-				MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
-			};
-		});
-		if (( line[0]=="="),{
-			scene=line[2].asInteger;
-			cont=line[3];
-			val=line[4].asInteger;
-			if (( inst.scenes[scene] == nil ),{
-				inst.scenes[scene] = Dictionary.new();
-			});
-			inst.scenes[scene].put(cont,val);
-			MyNotificationCenter.notify(\multi,\load_scene,inst);
-		});
-		if (( line[0]=="!"),{
-			row=line[2].asInteger;
-			col=line[3].asInteger;
-			seq_val=(line[4]=="true");
-			inst.m_seq_set(row,col,seq_val);
-		});
-		if (( line[0]==":"),{
-			inst.seq_mode=line[2].asSymbol;
-		});
-		if (( line[0]=="?"),{
-			inst.seq_latch=(line[2]=="true");
-		});
+		if ( [ "+", "@", "=", "!", ":", "?", "$", "~" ].includesEqual(line[0]) ) {
+			self.m_apply_instrument_line(inst,line);
+		};
 		if (( line[0]=="#"),{
 			switch ( line[1].asSymbol,
 				\version, { version=line[2].asInteger; self.m_reset_fx(); },
@@ -632,14 +711,6 @@ m_load_patch: {
 		});
 		if (( line[0]=="&"),{
 			self.m_set_fx(line[1].asSymbol,line[2],line[3].asFloat);
-		});
-		if (( line[0]=="$"),{
-			inst.m_set_patch_setting(line[2],line[3]);
-		});
-		if (( line[0]=="~"),{
-			val=line[3];
-			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; };
-			inst.m_setcontrol_direct(line[2],val);
 		});
 	};
 	if ( patch != nil ) {

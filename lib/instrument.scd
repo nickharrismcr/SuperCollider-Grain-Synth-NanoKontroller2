@@ -866,8 +866,21 @@ m_set_seq_mute_ramp_down: {
 },
 //--------------------------------------------------------
 m_update_modulator: {
-	|  self | 
+	|  self |
 	self.modulator.m_update();
+},
+//--------------------------------------------------------
+// put all lfos back to their starting settings ( used by paste )
+m_reset_lfos: {
+	|  self |
+	self.modulator.m_clear_targets();
+	self.modulator.m_free();
+	self.modulator=Library.at(\import).("lib/modulator.scd").m_init(self);
+	self.lfo_mappings.m_get_all().do {
+		| mapping |
+		mapping[\lastval]=0;
+		mapping[\matched]=false;
+	};
 },
 //--------------------------------------------------------
 m_set_mute_ramp_time: {

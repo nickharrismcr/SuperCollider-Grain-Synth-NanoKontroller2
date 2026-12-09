@@ -2,7 +2,7 @@
     |gui|
 
     var l_randomize_button, l_load_patch_button, l_save_patch_button;
-	var l_record_button, l_load_file_button, l_reset_button;
+	var l_record_button, l_load_file_button, l_reset_button, l_copy_button, l_paste_button, l_copy_tip;
 	var l_play_from_disk_button;
 	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label,l_scale_label;
 	var l_sequence_insts_button,l_sequence_insts_time,l_sequence_insts_time_label;
@@ -115,6 +115,38 @@
 	l_reset_button.action={
 		|view|
 		MyNotificationCenter.notify(\gui,\reset);
+	};
+
+	// second state ( orange ) shows that an instrument has been copied
+	l_copy_button=Button.new(gui.win,Rect(730,760,70,20));
+	l_copy_button.states_([[ "Copy", Color.white, Color.black ], [ "Copy", Color.black, gui.orange ]]);
+	l_copy_button.font = Font("Monaco",10);
+	l_copy_tip="Copy the selected instrument: its sample, sound, scenes,\nsequence, mixer settings and LFOs. Orange until pasted";
+	l_copy_button.toolTip_(l_copy_tip);
+	l_copy_button.action={
+		|view|
+		var l_inst;
+		if ( gui.multi.m_copy_instrument() ) {
+			l_inst=gui.multi.m_active();
+			view.value_(1);
+			view.toolTip_("Copied instrument % (%).\nClick to copy the selected instrument instead".format(gui.multi.active+1,l_inst.soundfilename.basename));
+		} {
+			// nothing new copied : keep showing whether there is an earlier copy
+			view.value_(gui.multi.clipboard.notNil.binaryValue);
+		};
+	};
+
+	l_paste_button=Button.new(gui.win,Rect(830,760,70,20));
+	l_paste_button.states_([[ "Paste", gui.orange, Color.black ]]);
+	l_paste_button.font = Font("Monaco",10);
+	l_paste_button.toolTip_("Replace the selected instrument with the copied one.\nIts mute and solo stay as they are. Empties the copy");
+	l_paste_button.action={
+		|view|
+		// pasting empties the copy, so show Copy as not copied
+		if ( gui.multi.m_paste_instrument() ) {
+			l_copy_button.value_(0);
+			l_copy_button.toolTip_(l_copy_tip);
+		};
 	};
 
 	l_bpm_label = StaticText.new(gui.win,Rect(1200,5,30,20));

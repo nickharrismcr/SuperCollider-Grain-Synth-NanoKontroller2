@@ -305,6 +305,7 @@ Each instrument has its own, shown on the right. It plays the instrument's scene
 | **New Sample** | Loads another sample into the selected instrument, and resets its sound. Mono or stereo |
 | **Record** | Records the output, usually to `Documents\SuperCollider\Recordings` |
 | **Reset** | Removes all the instruments and starts again with the default sample |
+| **Copy**, **Paste** | Copy copies the selected instrument: its sample, sound, scenes, sequence, mixer settings and LFOs. It turns orange while something is copied, and its tooltip says which instrument. Paste replaces the selected instrument with the copy, except for its mute and solo, then empties the copy so Copy goes back to normal. To duplicate an instrument into a new slot, add an instrument and paste into it |
 
 ## Instrument parameters
 
