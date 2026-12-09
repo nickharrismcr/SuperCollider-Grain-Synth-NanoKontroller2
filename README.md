@@ -256,6 +256,7 @@ Hold the mouse over any control to see what it does. All values go from 0 to 127
 | Control | Does |
 |---|---|
 | **inst 1-8** | Click to select an instrument, right click to mute, Ctrl + right click to solo. Click the first empty one to add an instrument, starting with the current one's sample and sound |
+| **Level meters** | What each instrument sends to the mix: after its pan, LPF, level and mute, from the louder channel |
 | **scene 1-16** | Right click to store the current sound, click to recall it. Scenes don't change the instrument's level |
 | **Sequence**, **Step Time** | Solo each instrument in turn, and how many seconds to stay on each. When you turn it off, the last one stays soloed: Ctrl + right click it to hear the others again |
 | **Mute Ramp Time** | Fade time in seconds for mutes, solos and level and send changes. Fades are even in loudness and take the whole time. Press Enter after typing a value |

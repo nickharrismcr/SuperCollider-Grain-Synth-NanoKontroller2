@@ -166,7 +166,7 @@
 		volmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,modgate=1.0|
 		var inp,nl,nr,bal;
 		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
-		var rampgate,fade;
+		var rampgate,fade,post,metersig;
 		inp=In.ar(in,2)/2 ;
 		// move to a new level over muteramp seconds, evenly in dB, with -60 dB as silence.
 		// ( Lag got most of the way in the first tenth of the time, so long ramps sounded immediate )
@@ -186,14 +186,17 @@
 		// lagged for the same reason, when an lfo moves them
 		bal=Balance2.ar(nl,nr,Lag.kr(pan,0.05));
 		lpf=LPF.ar(bal,Lag.kr(lpfreq,0.05));
+		post=lpf*rampvol;
+		// meter what goes to the mix, after pan, lpf, level and mute : the louder channel
+		metersig=max(post[0].abs,post[1].abs);
 		lev_imp = Impulse.kr(10);
 		lev_delimp = Delay1.kr(lev_imp);
-		lev_amp=Amplitude.kr(nl,attackTime: 0.5, releaseTime: 0.5);
-		lev_peak=K2A.ar(Peak.ar(nl, lev_delimp).lag(0, 3));
+		lev_amp=Amplitude.kr(metersig,attackTime: 0.5, releaseTime: 0.5);
+		lev_peak=K2A.ar(Peak.ar(metersig, lev_delimp).lag(0, 3));
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
 		// sends are after the level, so they fade with it on mute and level changes
-		Out.ar(out,lpf*rampvol);
+		Out.ar(out,post);
 		Out.ar(aux,rampvol*lpf*rampaux);
 		Out.ar(aux2,rampvol*lpf*rampaux2);
 		Out.ar(aux3,rampvol*lpf*rampaux3);
