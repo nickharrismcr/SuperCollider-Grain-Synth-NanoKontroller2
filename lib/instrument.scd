@@ -236,7 +236,9 @@ m_setcontrol_direct: {
 			param=mapping[\name];
 			mapping[\lastval]=val;
 			self.modulator.m_cc_change(param,val);
-			MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+			if (self.active) {
+				MyNotificationCenter.notify(\lfos,\cc_change,Array.with(param,val,mapping[\matched]));
+			};
 		} {
 			Log(\instrument).warning("inst id % : unknown param [%]",self.id,name);
 		};

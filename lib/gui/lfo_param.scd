@@ -50,7 +50,8 @@
 			if (l_type == "menu" ) {
 				case 
 				{ l_name.contains("par")} {
-					l_items=Array.with(" ",gui.mappings.m_get_all_params().keys.asArray).flatten.sort;
+					// not .flatten: that would split the " " string into a Char
+					l_items=([ " " ] ++ gui.mappings.m_get_all_params().keys.asArray).sort;
 				} 
 				{ l_name.contains("wave") } {
 					l_items=[ "sine","ramp up","ramp down","rand","snh"];

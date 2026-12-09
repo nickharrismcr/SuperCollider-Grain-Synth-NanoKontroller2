@@ -46,7 +46,10 @@
     m_set_target_param:{
         |self,index,target_param|
         Log(\modulator).debug("Target param [%] [%]".format(index,target_param));
-        self.lfos[index].target_param=target_param; 
+        // the blank menu entry (or a blank patch value) means no target
+        if ( target_param.isKindOf(Symbol) ) { target_param=target_param.asString };
+        if ( target_param.isString.not or: { target_param == " " } ) { target_param="" };
+        self.lfos[index].target_param=target_param;
     },
     m_set_wave:{
         |self,index,wave|

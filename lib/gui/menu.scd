@@ -26,7 +26,9 @@
 		updateit: {
 			|   self,v | 
 			{
-				self.view.value=self.view.items.indexOfEqual(v);
+				// a value not in the list (e.g. the numeric default 0, or "" from a patch) shows the first entry
+				var index=if ( v.isString or: { v.isKindOf(Symbol) } ) { self.view.items.indexOfEqual(v.asString) };
+				self.view.value=index ? 0;
 			}.defer;
 		},
 	)

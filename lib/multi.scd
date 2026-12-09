@@ -398,8 +398,11 @@ m_load_active_parameters: {
 			MyNotificationCenter.notify(\inst,\cc_change,Array.with(mapping[\name],mapping[\lastval],false));
 		});
 	};
-	inst.lfo_params.keysValuesDo {
-		| k,v | 
+	// read the instrument's own lfo mappings, not the lfo_params snapshot, so changes made
+	// while it was inactive (api, patch load) are shown
+	inst.lfo_mappings.m_get_all().keysValuesDo {
+		| k,inst_mapping |
+		var v=inst_mapping[\lastval];
 
 		Log(\multi).debug("Load active lfo parameters % = % ".format(k,v));
 		lfo_mapping=self.lfo_mappings.m_get(k);
