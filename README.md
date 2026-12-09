@@ -23,7 +23,7 @@ It is developed and tested on Windows 10 with SuperCollider 3.13.
 - Up to 8 instruments, each with its own sample
 - 16 scenes per instrument, to store and recall its sound
 - A 16 step sequencer per instrument that plays its scenes
-- 6 LFOs per instrument, each able to move any instrument parameter
+- 6 LFOs per instrument, each able to move any instrument parameter or the instrument's mixer level, pan, LPF and sends
 - Mixer with level, low pass filter, pan, mute, solo and three effect sends
 - Patches that save everything except the Code tab
 - Recording to disk, and playing a sound file along with the instruments
@@ -272,7 +272,7 @@ The waveform shows the selected instrument's sample, the part of it being used, 
 | **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo |
 | **Reverb** | The shared reverb, and the volume of the Play button's file |
 | **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
-| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level |
+| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO |
 | **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
 | **Code** | [Live coding](#live-coding) |
 

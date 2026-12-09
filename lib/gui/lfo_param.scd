@@ -51,7 +51,8 @@
 				case 
 				{ l_name.contains("par")} {
 					// not .flatten: that would split the " " string into a Char
-					l_items=([ " " ] ++ gui.mappings.m_get_all_params().keys.asArray).sort;
+					// instrument parameters, then the mixer settings ( "mix ..." )
+					l_items=([ " " ] ++ gui.mappings.m_get_all_params().keys.asArray.sort ++ gui.multi.proto.mix_lfo_params);
 				} 
 				{ l_name.contains("wave") } {
 					l_items=[ "sine","ramp up","ramp down","rand","snh"];

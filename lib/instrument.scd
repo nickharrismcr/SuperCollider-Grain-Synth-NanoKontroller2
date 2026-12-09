@@ -43,6 +43,8 @@ aux2_matched:false,
 aux3:0,
 aux3_matched:false,
 lpfreq:127,
+// mixer settings an lfo can move, as well as the instrument parameters. see m_add_mix_lfo
+mix_lfo_params:[ "mix level", "mix pan", "mix lpf", "mix rev send", "mix echo send", "mix vst send" ],
 mygui:nil,
 trace:true,
 sequencer:nil,
@@ -207,7 +209,28 @@ m_add_lfo: {
 		if ( self.active ) {
 			 	MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
 		};
+	},{
+		self.m_add_mix_lfo(name,val);
 	});
+},
+//------------------------------------------------------------------------------------------------------------------------
+// lfo offset ( -63 to 63 ) on a mixer setting, one of mix_lfo_params. the base values and the mixer display are unchanged
+m_add_mix_lfo: {
+
+	|  self,name,val |
+	// level and sends go to separate synth inputs, as the main ones are lagged by the mute ramp time.
+	// modgate fades the offset out when muted
+	var mod={ |base| (base+val).clip(0,127).linlin(0,127,0.0,1.0) - base.linlin(0,127,0.0,1.0) };
+
+	switch ( name,
+		"mix level", { self.out.set(\volmod,mod.(self.vol),\modgate,self.mute); },
+		"mix rev send", { self.out.set(\auxmod,mod.(self.aux),\modgate,self.mute); },
+		"mix echo send", { self.out.set(\aux2mod,mod.(self.aux2),\modgate,self.mute); },
+		"mix vst send", { self.out.set(\aux3mod,mod.(self.aux3),\modgate,self.mute); },
+		"mix pan", { self.out.set(\pan,(self.pan+val).clip(0,127).linlin(0,127,-1.0,1.0)); },
+		"mix lpf", { self.out.set(\lpfreq,(self.lpfreq+val).clip(0,127).linexp(0,127,10,20000)); },
+		{ Log(\instrument).debug("inst id % : no lfo target [%]",self.id,name); }
+	);
 },
 m_setcontrol_direct: {
 	|self,name,val|

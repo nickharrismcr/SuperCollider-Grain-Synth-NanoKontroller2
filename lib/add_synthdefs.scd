@@ -162,18 +162,26 @@
 
 	SynthDef(\out, {
 
-		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,aux3,aux3lev=0.0,lpfreq=20000,muteramp=2|
+		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,aux3,aux3lev=0.0,lpfreq=20000,muteramp=2,
+		volmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,modgate=1.0|
 		var inp,nl,nr,bal;
 		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
+		var lagvolmod,modvol,rampgate;
 		inp=In.ar(in,2)/2 ;
-		rampvol=Lag.kr(vol,muteramp);
-		rampaux=Lag.kr(auxlev,muteramp);
-		rampaux2=Lag.kr(aux2lev,muteramp);
-		rampaux3=Lag.kr(aux3lev,muteramp);
+		// the *mod inputs are lfo offsets. they skip the mute ramp, lagged only enough to smooth the 20 Hz updates.
+		// modgate is 0 when muted, and ramps like the levels so the offsets fade out with them
+		rampgate=Lag.kr(modgate,muteramp);
+		lagvolmod=Lag.kr(volmod,0.05)*rampgate;
+		modvol=(vol+lagvolmod).max(0);
+		rampvol=(Lag.kr(vol,muteramp)+lagvolmod).max(0);
+		rampaux=(Lag.kr(auxlev,muteramp)+(Lag.kr(auxmod,0.05)*rampgate)).max(0);
+		rampaux2=(Lag.kr(aux2lev,muteramp)+(Lag.kr(aux2mod,0.05)*rampgate)).max(0);
+		rampaux3=(Lag.kr(aux3lev,muteramp)+(Lag.kr(aux3mod,0.05)*rampgate)).max(0);
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
-		bal=Balance2.ar(nl,nr,pan);
-		lpf=LPF.ar(bal,lpfreq);
+		// lagged for the same reason, when an lfo moves them
+		bal=Balance2.ar(nl,nr,Lag.kr(pan,0.05));
+		lpf=LPF.ar(bal,Lag.kr(lpfreq,0.05));
 		lev_imp = Impulse.kr(10);
 		lev_delimp = Delay1.kr(lev_imp);
 		lev_amp=Amplitude.kr(nl,attackTime: 0.5, releaseTime: 0.5);
@@ -181,9 +189,9 @@
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
 		Out.ar(out,lpf*rampvol);
-		Out.ar(aux,vol*lpf*rampaux);
-		Out.ar(aux2,vol*lpf*rampaux2);
-		Out.ar(aux3,vol*lpf*rampaux3);
+		Out.ar(aux,modvol*lpf*rampaux);
+		Out.ar(aux2,modvol*lpf*rampaux2);
+		Out.ar(aux3,modvol*lpf*rampaux3);
 			
 
 	}).add;

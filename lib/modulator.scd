@@ -49,6 +49,10 @@
         // the blank menu entry (or a blank patch value) means no target
         if ( target_param.isKindOf(Symbol) ) { target_param=target_param.asString };
         if ( target_param.isString.not or: { target_param == " " } ) { target_param="" };
+        // put the old target back to its own value, instead of leaving it at the last offset
+        if ( (self.lfos[index].target_param != "") && (self.lfos[index].target_param != target_param) ) {
+            self.parent_inst.m_add_lfo(self.lfos[index].target_param,0);
+        };
         self.lfos[index].target_param=target_param;
     },
     m_set_wave:{
