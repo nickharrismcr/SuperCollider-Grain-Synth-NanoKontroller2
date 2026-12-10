@@ -37,6 +37,26 @@
 		l_text.toolTip_(l_help);
 		if ((l_name == nil ), { l_text.visible_(false); });
 
+		// a menu parameter's choices are spread evenly over 0-127. it has no number box or bar
+		if ( l_controller[\menu] == true ) {
+			var l_items=gui.multi.proto.sync_periods.collect(_[0]), l_menu;
+			l_menu=(
+				view:PopUpMenu(l_panel,110@20),
+				updateit:{ |self,v| { self.view.value=(v*(l_items.size-1)/127).round.clip(0,l_items.size-1) }.defer },
+				setcolor:{}
+			);
+			l_menu.view.items=l_items;
+			l_menu.view.background=Color.black;
+			l_menu.view.stringColor=Color.white;
+			l_menu.view.font=Font("Monaco",10);
+			l_menu.view.toolTip_(l_help);
+			l_menu.view.action={
+				|view|
+				MyNotificationCenter.notify(\gui,\control_change,Array.with(l_ccname,(view.value*127/(l_items.size-1)).round.asInteger));
+			};
+			gui.params.put(l_name,[ nil,l_menu ]);
+		} {
+
 		l_text=StaticText.new(l_panel,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
 		l_text.string_("%".format(l_controller[\init]));
 		l_text.toolTip_(l_help ++ "\nClick: step down\nRight click: step up");
@@ -55,6 +75,7 @@
 			l_bar.updateit(0.5);
 		});
 		gui.params.put(l_name,[ l_text,l_bar ]);
+		};
 
 		l_counter = l_counter + 1;
 		if ((l_counter == 3 ), { l_counter = 0; } );

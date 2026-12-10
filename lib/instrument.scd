@@ -58,6 +58,14 @@ seq_ticks_per_beat:16,
 seq_tick_counter:0,
 seq_mute_ramp_up:0.1,
 seq_mute_ramp_down:0.1,
+// scan sync periods: name in bars of 4 beats at the BPM, and length in sequencer clock ticks ( 32 a beat, so 128 a bar ). see m_set_sync
+sync_periods:[
+	[ "off", nil ], [ "1/16", 8 ], [ "1/16.", 12 ], [ "1/8", 16 ], [ "1/8.", 24 ], [ "1/4", 32 ], [ "1/4.", 48 ], [ "1/2", 64 ], [ "1/2.", 96 ],
+	[ "1", 128 ], [ "1.", 192 ], [ "2", 256 ], [ "2.", 384 ], [ "3", 384 ], [ "4", 512 ], [ "4.", 768 ], [ "5", 640 ], [ "6", 768 ]
+],
+sync:"off",
+// bumped to stop the scheduled syncs of an earlier period
+sync_gen:0,
 m_init: {
 
 	|  self,gui,mappings,multi,lfo_mappings | 
@@ -880,6 +888,32 @@ m_reset_lfos: {
 	};
 },
 //--------------------------------------------------------
+// restart the scan at the start of its sweep every period ( a name from sync_periods ), or stop with "off".
+// syncs fall on multiples of the period on the sequencer clock, so every instrument's syncs line up
+m_set_sync: {
+	|  self,name |
+	var ticks, gen;
+	ticks=self.sync_periods.detect({ |p| p[0] == name });
+	if ( ticks == nil ) { Log(\instrument).warning("inst id % : unknown sync period [%]",self.id,name); name="off"; ticks=[ "off", nil ]; };
+	ticks=ticks[1];
+	// an lfo or scene can set the same period again: leave it running
+	if ( (name != self.sync) or: { name == "off" } ) {
+		Log(\instrument).debug("inst id % : sync %",self.id,name);
+		self.sync=name;
+		self.sync_gen=self.sync_gen+1;
+		if ( ticks != nil ) {
+			if ( t.isKindOf(TempoClock) ) {
+				gen=self.sync_gen;
+				t.schedAbs(((t.beats/ticks).floor+1)*ticks,{
+					if ( gen == self.sync_gen ) { self.grain !? { self.grain.set(\t_sync,1) }; ticks } { nil };
+				});
+			} {
+				Log(\instrument).warning("inst id % : no sequencer clock in t, so no sync",self.id);
+			};
+		};
+	};
+},
+//------------------------------------------------------------------------------------------------------------------------
 m_set_mute_ramp_time: {
 	| self |
 	self.out.set(\muteramp,self.multi.mute_ramp_time);

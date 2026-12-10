@@ -317,7 +317,7 @@ The names are the ones to use in live code. The columns show which nanoKONTROL2 
 | Knob 1 | `master vol` | `lpf` | `hpf` |
 | Knob 2 | `grain rate` | `grain rate jitter` | `distortion` |
 | Knob 3 | `pitch` | `pitch jitter` | `fine pitch` |
-| Knob 4 | `position` | `fine position` | |
+| Knob 4 | `position` | `fine position` | `scan sync` |
 | Knob 5 | `grain duration` | `grain attack` | `grain release` |
 | Knob 6 | `volume` | `ring lev` | `ring freq` |
 | Knob 7 | `delay send` | `delay mod` | `del mod rate` |
@@ -332,6 +332,8 @@ The names are the ones to use in live code. The columns show which nanoKONTROL2 
 Good ones to start with:
 
 - **position** chooses which part of the sample you hear, and **scan width** and **scan rate** sweep through it.
+- **scan sync** restarts the sweep from its start every period, or never with `off`. The period is in bars of 4 beats at the BPM: `1` is a bar, `1/4` a beat and `1/16` a sixteenth note, and a dot means dotted. These aren't the sequencer's step lengths, where `1` is half a beat. Every instrument's restarts fall on the same sequencer clock, so different periods line up: `2` and `4` restart together every `4`. A sweep slower than the period never reaches the right of the scan width. With the **ramp down** scan shape the sweep starts at the right.
+- **scan sync** also restarts the **amp LFO**, for a volume envelope every period: **ramp down** for a hit that fades, **ramp up** for a swell, **triangle** for both. Set **amp LFO rate** so one cycle fits in the period, or the envelope is cut off before it ends.
 - **grain rate** and **grain duration** set the texture, from separate clicks to a smooth drone.
 - **pitch** moves in steps of the scale chosen in the **Scale** menu at the top of the window.
 - The **jitter** parameters add randomness.

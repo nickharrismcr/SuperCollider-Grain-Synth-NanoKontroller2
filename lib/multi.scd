@@ -62,8 +62,9 @@ m_init: {
 	Log(\multi).debug("init, freeing % instrument(s)",self.list.size);
 	self.mygui=gui;
 	self.list.do {
-		| inst | 
+		| inst |
 
+		inst.m_set_sync("off");
 		inst.grain.free;
 		inst.rev.free;
 		inst.del.free;

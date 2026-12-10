@@ -41,12 +41,14 @@
 			lpf_lfo_shape=0.5,
 			mute_level=1.0,
 			mute_time_up=0.01,
-			mute_time_down=0.01
+			mute_time_down=0.01,
+			t_sync=0
 			|
 
 			var mix, clk, durmod,slowclk, l_sig,r_sig,length,frames,spos, scan, linscan, lfoscan,pitch;
 			var lpfsig, hpfsig,tratemod,panleft,panright, pos_lforand, pos_lfosaw;
 			var ring, ringmix, amplfo,lpflfo, lpff, lag_mute_level, disto_l,disto_r,outmix, sendonesig,sendtwosig;
+			var scanphase, scanwid, poslag, volphase, volwid;
 
 			tratemod=Lag.kr(trate)+LFNoise2.kr(trate).range(0,grate_jit*6);
 			clk = Impulse.kr(tratemod);
@@ -56,7 +58,13 @@
 			pitch=rate*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
 			length=BufDur.kr(leftbuf);
 			frames=BufFrames.kr(rightbuf);
-			linscan=VarSaw.kr(scanrate, 0, scanshape, scanwidth/2 ,0 );
+			// the scan sweep, shaped like VarSaw( scanrate, 0, scanshape ), but a sync trigger restarts it
+			scanphase=Phasor.kr(t_sync,scanrate*ControlDur.ir,0,1,0);
+			scanwid=scanshape.clip(0,1);
+			linscan=Select.kr(scanphase < scanwid,[ (1-scanphase)/(1-scanwid).max(0.0001), scanphase/scanwid.max(0.0001) ]);
+			linscan=(linscan*2-1)*(scanwidth/2);
+			// the position glides between changes, but jumps straight back on a sync
+			poslag=0.1*(1-Trig1.kr(t_sync,ControlDur.ir*2));
 			pos_lforand=TRand.kr(-0.5,0.5,Dust.kr(pos_lfo_rate));
 			pos_lfosaw=VarSaw.kr(pos_lfo_rate,0,0.5);
 			lfoscan=SelectX.kr(pos_lfo_shape, [ pos_lfosaw, pos_lforand ] )*pos_lfo_level;
@@ -64,7 +72,12 @@
 			spos= scan * length;
 			panleft= -1 + (TRand.kr(0,2,clk)*panwidth);
 			panright= 1 - (TRand.kr(0,2,clk)*panwidth);
-			amplfo=VarSaw.kr(vol_lfo_freq,0,vol_lfo_shape,mul:vol_lfo_amt, add:1.0);
+			// shaped like VarSaw( vol_lfo_freq, 0, vol_lfo_shape ), restarted by a sync like the scan.
+			// the short lag stops its jumps ( a sync, or the end of a ramp ) clicking
+			volphase=Phasor.kr(t_sync,vol_lfo_freq*ControlDur.ir,0,1,0);
+			volwid=vol_lfo_shape.clip(0,1);
+			amplfo=Select.kr(volphase < volwid,[ (1-volphase)/(1-volwid).max(0.0001), volphase/volwid.max(0.0001) ]);
+			amplfo=Lag.kr(((amplfo*2-1)*vol_lfo_amt)+1,0.005);
 			lpflfo=VarSaw.kr(lpf_lfo_freq,0,lpf_lfo_shape,mul:lpf_lfo_amt, add:1.1);
 			SendTrig.kr(slowclk,id,scan*frames);
 
@@ -72,7 +85,7 @@
 				clk,
 				leftbuf,
 				pitch,
-				Lag.kr(spos),
+				Lag.kr(spos,poslag),
 				durmod,
 				panleft,
 				1,
@@ -83,7 +96,7 @@
 				clk,
 				rightbuf,
 				pitch,
-				Lag.kr(spos),
+				Lag.kr(spos,poslag),
 				durmod,
 				panright,
 				1,

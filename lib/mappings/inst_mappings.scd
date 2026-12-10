@@ -203,11 +203,18 @@ m_init: {
 		(
 			group:4,
 			order:12,
-			name:nil,
+			name:"scan sync",
+			help:"Restart the scan at the start of its sweep, and the amp LFO, every period, in bars of 4 beats at the BPM. A dot means dotted.\nAll instruments' syncs line up on the sequencer clock",
+			// the gui shows a menu of these instead of a bar. see lib/gui/inst_param.scd
+			menu:true,
 			lastval:0,
 			matched:false,
 			init:0,
-			func:nil,
+			func:{
+				|self,val,inst|
+				var periods=inst.sync_periods;
+				inst.m_set_sync(periods[(val*(periods.size-1)/127).round.clip(0,periods.size-1)][0]);
+			},
 			randomizable:false
 	));
 	self.mappings.put("KNOB_5",
