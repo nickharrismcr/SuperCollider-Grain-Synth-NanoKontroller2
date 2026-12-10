@@ -31,7 +31,7 @@
 
 			l_help=case
 			{ l_name.contains("par") } { "The parameter this LFO changes.\nChoose the blank entry for none" }
-			{ l_name.contains("wave") } { "Shape of the LFO.\nrand = smooth random, snh = stepped random" }
+			{ l_name.contains("wave") } { "Shape of the LFO.\nrand = smooth swings to random peaks, snh = stepped random.\nBoth change twice per cycle" }
 			{ l_name.contains("rate") } { "Speed of the LFO, up to one cycle every 2 seconds" }
 			{ l_name.contains("lev") } { "How far the LFO moves the parameter.\n0 = no effect, 127 = about half its range either way" };
 

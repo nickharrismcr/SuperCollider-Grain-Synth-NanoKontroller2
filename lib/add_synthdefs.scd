@@ -206,14 +206,20 @@
 
 	SynthDef(\lfo, {|out,rate=1,level=1,select=0|
 		
-		var sin,rampup,rampdn,rand,snh,sel;
+		var sin,rampup,rampdn,rand,snh,sel,swing,peak,from;
 		sin=SinOsc.kr(freq:rate)*level;
 		rampup=VarSaw.kr(freq:rate,iphase:0,width:1)*level;
 		rampdn=VarSaw.kr(freq:rate,iphase:0,width:0)*level;
-		rand=LFNoise2.kr(freq:rate*5)*level;
-		snh=LFNoise0.kr(freq:rate*5)*level;
-		sel=Select.kr(select,[sin,rampup,rampdn,rand,snh]);
-		Out.kr(out,Lag.kr(sel));
+		// rand swings like the sine, twice a cycle, but each swing goes to a random peak on the other side of the centre
+		swing=Impulse.kr(rate*2);
+		peak=Demand.kr(swing,0,Dseq([ 1,-1 ],inf)*Dwhite(0.4,1));
+		from=Latch.kr(Delay1.kr(peak),swing);
+		rand=(from+((peak-from)*(1-cos(pi*Sweep.kr(swing,rate*2).clip(0,1)))/2))*level;
+		// snh steps to a random value twice a cycle
+		snh=Latch.kr(WhiteNoise.kr,swing)*level;
+		// the lag smooths the ramps' jumps but would blur the snh steps
+		sel=Select.kr(select,[Lag.kr(sin),Lag.kr(rampup),Lag.kr(rampdn),Lag.kr(rand),snh]);
+		Out.kr(out,sel);
 	}).add;
 
 	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1 |

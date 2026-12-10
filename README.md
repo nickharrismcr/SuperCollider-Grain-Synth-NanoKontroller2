@@ -273,7 +273,7 @@ The waveform shows the selected instrument's sample, the part of it being used, 
 | **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo |
 | **Reverb** | The shared reverb, and the volume of the Play button's file |
 | **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
-| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO |
+| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO |
 | **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
 | **Code** | [Live coding](#live-coding) |
 
