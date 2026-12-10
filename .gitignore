@@ -53,3 +53,6 @@ Temporary Items
 
 # sample chosen at startup
 default_sample.txt
+
+# folder the New Sample dialog last opened a file from
+last_sample_dir.txt

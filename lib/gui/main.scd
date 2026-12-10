@@ -82,8 +82,15 @@
 	l_load_file_button.toolTip_("Load a new sample into the selected instrument.\nResets its parameters to their defaults");
 	l_load_file_button.action={
 		|view|
+		// open in the folder of the last sample chosen here, saved between runs, or else the selected instrument's sample
+		var l_dir_file=Library.at(\path) ++ "/last_sample_dir.txt", l_dir;
+		if ( File.exists(l_dir_file) ) { l_dir=File.readAllString(l_dir_file).stripWhiteSpace; };
+		if ( (l_dir == nil) or: { File.exists(l_dir).not } ) {
+			l_dir=gui.multi.m_active() !? { |inst| inst.soundfilename !? { |f| f.dirname } };
+		};
 		FileDialog.new({ |paths|
             var l_inst;
+			File.use(l_dir_file,"w",{ |file| file.putString(paths[0].dirname); });
 			l_inst=gui.multi.m_active();
 			if ( l_inst != nil ) {
 				l_inst.m_replace_soundfile(paths[0]);
@@ -93,7 +100,9 @@
 		},
 		nil,
 		0,
-		0
+		0,
+		false,
+		l_dir
 		);
 	};
 
