@@ -32,7 +32,7 @@
 			l_help=case
 			{ l_name.contains("par") } { "The parameter this LFO changes.\nChoose the blank entry for none" }
 			{ l_name.contains("wave") } { "Shape of the LFO.\nrand = smooth swings to random peaks, snh = stepped random.\nBoth change twice per cycle" }
-			{ l_name.contains("rate") } { "Speed of the LFO, up to one cycle every 2 seconds" }
+			{ l_name.contains("rate") } { "Speed of the LFO, from one cycle every 100 seconds up to 10 cycles a second.\nEach step up speeds it up by the same proportion" }
 			{ l_name.contains("lev") } { "How far the LFO moves the parameter.\n0 = no effect, 127 = about half its range either way" };
 
 			l_text=StaticText.new(l_panel,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
@@ -67,6 +67,13 @@
 				l_bar.view.toolTip_(l_help);
 				l_bar.updateit(0.1);
 				gui.lfoparams.put(l_name,[ l_text,l_bar ]);
+				// under the level bar, the lfo's output now
+				if ( l_name.contains("lev") ) {
+					var l_strip=gui.m_strip_proto().copy;
+					l_strip.addit(l_panel,110@4,gui.orange);
+					l_strip.view.toolTip_("This LFO's output now, scaled by its level.\nMiddle = zero, ends = full level either way");
+					gui.lfo_strips[l_name.copyRange(3,3).asInteger-1]=l_strip;
+				};
 			};
 		});
 		

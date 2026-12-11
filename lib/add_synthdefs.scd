@@ -80,6 +80,8 @@
 			amplfo=Lag.kr(((amplfo*2-1)*vol_lfo_amt)+1,0.005);
 			lpflfo=VarSaw.kr(lpf_lfo_freq,0,lpf_lfo_shape,mul:lpf_lfo_amt, add:1.1);
 			SendTrig.kr(slowclk,id,scan*frames);
+			// the amp, posn and lpf lfos' outputs, -1 to 1 at full level, for the gui's level strips
+			SendReply.kr(Impulse.kr(20),'/lfolev',[ amplfo-1, lfoscan/0.1, lpflfo-1.1 ],id);
 
 			l_sig=TGrains2.ar(2,
 				clk,
@@ -187,7 +189,7 @@
 			var db=VarLag.kr(level.max(0).ampdb.max(-60),muteramp);
 			db.dbamp*(db > -59.9);
 		};
-		// the *mod inputs are lfo offsets. they skip the mute ramp, lagged only enough to smooth the 20 Hz updates.
+		// the *mod inputs are lfo offsets. they skip the mute ramp, lagged only enough to smooth the 100 Hz updates.
 		// modgate is 0 when muted, and ramps like the levels so the offsets fade out with them
 		rampgate=fade.(modgate);
 		rampvol=(fade.(vol)+(Lag.kr(volmod,0.05)*rampgate)).max(0);
@@ -230,8 +232,9 @@
 		rand=(from+((peak-from)*(1-cos(pi*Sweep.kr(swing,rate*2).clip(0,1)))/2))*level;
 		// snh steps to a random value twice a cycle
 		snh=Latch.kr(WhiteNoise.kr,swing)*level;
-		// the lag smooths the ramps' jumps but would blur the snh steps
-		sel=Select.kr(select,[Lag.kr(sin),Lag.kr(rampup),Lag.kr(rampdn),Lag.kr(rand),snh]);
+		// a short lag takes the click out of the ramps' jumps. the sine and rand are smooth already, and a longer lag
+		// would shrink fast lfos ( 0.1 s took a quarter off a 10 Hz sine ). the snh keeps its steps
+		sel=Select.kr(select,[sin,Lag.kr(rampup,0.01),Lag.kr(rampdn,0.01),rand,snh]);
 		Out.kr(out,sel);
 	}).add;
 

@@ -273,7 +273,7 @@ The waveform shows the selected instrument's sample, the part of it being used, 
 | **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo |
 | **Reverb** | The shared reverb, and the volume of the Play button's file |
 | **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
-| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO |
+| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. A new instrument's LFOs start with no parameter, a sine, rate 64 (about one cycle every 3 seconds) and level 0; one added by clicking the next empty instrument button (or SET) copies the selected instrument's LFOs, and **Paste** brings the copied ones. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO. The thin strip under each LFO's level shows its output now: zero in the middle, full level at the ends |
 | **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
 | **Code** | [Live coding](#live-coding) |
 
@@ -334,6 +334,7 @@ Good ones to start with:
 - **position** chooses which part of the sample you hear, and **scan width** and **scan rate** sweep through it.
 - **scan sync** restarts the sweep from its start every period, or never with `off`. The period is in bars of 4 beats at the BPM: `1` is a bar, `1/4` a beat and `1/16` a sixteenth note, and a dot means dotted. These aren't the sequencer's step lengths, where `1` is half a beat. Every instrument's restarts fall on the same sequencer clock, so different periods line up: `2` and `4` restart together every `4`. A sweep slower than the period never reaches the right of the scan width. With the **ramp down** scan shape the sweep starts at the right.
 - **scan sync** also restarts the **amp LFO**, for a volume envelope every period: **ramp down** for a hit that fades, **ramp up** for a swell, **triangle** for both. Set **amp LFO rate** so one cycle fits in the period, or the envelope is cut off before it ends.
+- The **amp**, **posn** and **lpf** LFO boxes each have a thin strip along the bottom showing the LFO's output now: zero in the middle, full level at the ends.
 - **grain rate** and **grain duration** set the texture, from separate clicks to a smooth drone.
 - **pitch** moves in steps of the scale chosen in the **Scale** menu at the top of the window.
 - The **jitter** parameters add randomness.

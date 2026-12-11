@@ -99,6 +99,8 @@ m_init: {
 	self.delbuf2=Buffer.alloc(s,44100*8,1);
 	self.m_init_seq();
 	self.modulator=Library.at(\import).("lib/modulator.scd").m_init(self);
+	// the lfo mappings were copied from the shared ones, which hold the last selected instrument's settings
+	self.m_show_lfo_defaults();
 	Log(\instrument).debug("init done");
 },
 // on init, is registered to be called on \midi_in event
@@ -197,9 +199,10 @@ m_setlfo_gui: {
 
 	});
 },
+// update_gui false: don't redraw the parameter
 m_add_lfo: {
 
-	|  self,name,val | 
+	|  self,name,val,update_gui=true | 
 	var mapping,param,group,control,base,mod;
 	Log(\instrument).debug("lfo setcontrol % % ".format(name,val));
 	control=self.mappings.m_get_param(name);
@@ -214,7 +217,7 @@ m_add_lfo: {
 		if (( mapping[\name] != nil ), {
 			mapping.func(mod,self);
 		});
-		if ( self.active ) {
+		if ( self.active && update_gui ) {
 			 	MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
 		};
 	},{
@@ -871,8 +874,8 @@ m_set_seq_mute_ramp_down: {
 },
 //--------------------------------------------------------
 m_update_modulator: {
-	|  self |
-	self.modulator.m_update();
+	|  self, update_gui=true |
+	self.modulator.m_update(update_gui);
 },
 //--------------------------------------------------------
 // put all lfos back to their starting settings ( used by paste )
@@ -881,10 +884,19 @@ m_reset_lfos: {
 	self.modulator.m_clear_targets();
 	self.modulator.m_free();
 	self.modulator=Library.at(\import).("lib/modulator.scd").m_init(self);
-	self.lfo_mappings.m_get_all().do {
-		| mapping |
-		mapping[\lastval]=0;
-		mapping[\matched]=false;
+	self.m_show_lfo_defaults();
+},
+// set the lfo mappings to the settings a new modulator starts with, so they show what the lfos do
+m_show_lfo_defaults: {
+	|  self |
+	// the prototype instrument is initialised without lfo mappings
+	if ( self.lfo_mappings != nil ) {
+		self.lfo_mappings.m_get_all().do {
+			| mapping |
+			var name=mapping[\name] ? "";
+			mapping[\lastval]=if ( name == "" ) { 0 } { self.modulator.m_default(name) };
+			mapping[\matched]=false;
+		};
 	};
 },
 //--------------------------------------------------------

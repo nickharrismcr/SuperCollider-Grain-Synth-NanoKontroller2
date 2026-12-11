@@ -32,6 +32,13 @@ fx3panel:nil,
 codepanel:nil,
 lfoparams:nil,
 lfopanel:nil,
+// level strips: the 8 on the lfo tab, and the amp, posn and lpf lfos' on the instrument tab
+lfo_strips:nil,
+inst_lfo_strips:nil,
+// instrument id -> [ amp, posn, lpf ] lfo values, -1 to 1, as the grain synths last sent them
+inst_lfo_levels:nil,
+// instruments whose waveform selection is waiting to be redrawn
+grain_window_pending:nil,
 sequencer:nil,
 seq_buttons:nil,
 seq_rows:16,
@@ -79,6 +86,10 @@ m_init: {
 	self.fxparams=Dictionary.new();
 	self.fx2params=Dictionary.new();
 	self.lfoparams=Dictionary.new();
+	self.lfo_strips=Array.newClear(8);
+	self.inst_lfo_strips=Array.newClear(3);
+	self.inst_lfo_levels=Dictionary.new();
+	self.grain_window_pending=IdentitySet.new;
 	self.mappings=mappings;
 	Library.put(\control,0); 
 
@@ -317,8 +328,22 @@ m_update_param_gui: {
 },
 
 //---------------------------------------------------------------------------------------------------------------------------------------------
-// update the waveform display selection
+// update the waveform display selection.
+// an lfo on position asks 100 times a second, so redraw each instrument's at most every 0.03 s, with its latest values
 m_update_gui_grain_window: {
+
+	|  self, inst | 
+
+	if ( self.grain_window_pending.includes(inst).not ) {
+		self.grain_window_pending.add(inst);
+		AppClock.sched(0.03,{
+			self.grain_window_pending.remove(inst);
+			self.m_draw_gui_grain_window(inst);
+			nil;
+		});
+	};
+},
+m_draw_gui_grain_window: {
 
 	|  self, inst | 
 
@@ -326,11 +351,14 @@ m_update_gui_grain_window: {
 
 	{
 		//Log(\gui).debug("m_update_gui_grain_window");
-		pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
-		size=inst.soundFileView.numFrames * inst.scan_width;
+		// the window may have closed while this waited
+		if ( inst.soundFileView.notNil and: { inst.soundFileView.isClosed.not } ) {
+			pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
+			size=inst.soundFileView.numFrames * inst.scan_width;
 
-		if ( size < 5000,{ size =5000; });
-		inst.soundFileView.setSelection(0,[ pos, size ]);
+			if ( size < 5000,{ size =5000; });
+			inst.soundFileView.setSelection(0,[ pos, size ]);
+		};
 		//Log(\gui).debug("m_update_gui_grain_window done");
 	}.defer;
 },
@@ -607,6 +635,23 @@ m_alert: {
 	}.defer;
 },
 //---------------------------------------------------------------------------------------------------------------------------------------------
+// move the lfo level strips of the tab on show to the active instrument's lfos. call on the AppClock
+m_update_lfo_strips: {
+	|  self |
+	var inst=self.multi.m_active();
+	if ( (inst != nil) && self.win.isClosed.not ) {
+		switch ( self.mode,
+			0, {
+				var levels=self.inst_lfo_levels.at(inst.id) ? [ 0,0,0 ];
+				self.inst_lfo_strips.do { |strip,i| strip !? { strip.updateit(levels[i]) } };
+			},
+			4, {
+				self.lfo_strips.do { |strip,i| strip !? { strip.updateit(inst.modulator.lfos[i].last_val) } };
+			}
+		);
+	};
+},
+//---------------------------------------------------------------------------------------------------------------------------------------------
 m_update_levels: {
 	|  self, id,amp,peak | 
 	self.level_meters.at(id).value = amp;
@@ -615,7 +660,8 @@ m_update_levels: {
 //---------------------------------------------------------------------------------------------------------------------------------------------
 
 m_hbar_proto:  Library.at(\import).("lib/gui/hbar.scd"),
-m_menu_proto: Library.at(\import).("lib/gui/menu.scd")
+m_menu_proto: Library.at(\import).("lib/gui/menu.scd"),
+m_strip_proto: Library.at(\import).("lib/gui/lfo_strip.scd")
 );
 
 

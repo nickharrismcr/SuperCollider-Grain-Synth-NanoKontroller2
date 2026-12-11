@@ -244,6 +244,8 @@ m_new_instrument: {
 
 		self.active=self.inst_count - 1;
 		self.m_store_active_parameters();
+		// show the new instrument's settings, its lfos' too, not the last selected one's
+		self.m_load_active_parameters();
 
 		MyNotificationCenter.notify(\multi,\changed_inst,self.active);
 		MyNotificationCenter.notify( \inst, \mixchange,nil);
@@ -255,18 +257,22 @@ m_new_instrument: {
 m_new_instrument_clone: {
 
 	| self | 
-	var new_inst,slider,params,lfo_params,soundfile;
+	var new_inst,slider,params,lfo_settings,soundfile;
 
 	Log(\multi).debug("new_instrument_clone");
 	{
 		if ( (self.inst_count < 8), {
 			self.m_store_active_parameters();
 			params=self.m_active().params.deepCopy;
+			lfo_settings=self.m_active().modulator.settings.deepCopy;
 			soundfile = self.m_active().soundfilename;
 			self.m_new_instrument(soundfile);
 			self.m_active().params=params.deepCopy;
 			self.m_active().lfo_params=Dictionary.new(80);
 			self.m_active().m_set_synth();
+			// the lfos: the settings changed from the defaults, as copy and paste do
+			lfo_settings.keysValuesDo { | name,val | self.m_active().m_setcontrol_direct(name,val); };
+			self.m_load_active_parameters();
 		},{
 			Log(\multi).warning("Cannot add instrument, already have %",self.inst_count);
 		});
@@ -610,7 +616,8 @@ m_apply_instrument_line: {
 		"$", { inst.m_set_patch_setting(line[2],line[3]); },
 		"~", {
 			val=line[3];
-			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; };
+			// whole numbers stay whole, so the lfo tab shows 100, not 100.0
+			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; if ( val == val.round ) { val=val.asInteger }; };
 			inst.m_setcontrol_direct(line[2],val);
 		}
 	);
@@ -770,12 +777,13 @@ m_load_vst: {
 	};
 },
 //------------------------------------------------------------------------------------------------------------------------
+// update_gui false: move the parameters but don't redraw them
 m_update_modulators: {
-	| self | 
+	| self, update_gui=true | 
 
 	self.list.do {
 		|inst|
-		inst.m_update_modulator();
+		inst.m_update_modulator(update_gui);
 	}
 },
 //------------------------------------------------------------------------------------------------------------------------

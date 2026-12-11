@@ -2,6 +2,8 @@
     |gui|
 
     var l_panel,l_counter, l_cont_list;
+    // the instrument lfos' level controls, in the order the grain synth sends their values
+    var l_lfo_levels=[ "amp LFO level","posn lfo level","lpf lfo level" ], l_strip_index, l_last_title, l_last_bar;
 
     // controllers are in a dictionary, which is unordered.
 	// we need to sort them by the controllers \order property before adding to the guinst.
@@ -36,6 +38,8 @@
 		l_text.string_(l_name);
 		l_text.toolTip_(l_help);
 		if ((l_name == nil ), { l_text.visible_(false); });
+		l_last_title=l_text;
+		if ( l_lfo_levels.indexOfEqual(l_name) != nil ) { l_strip_index=l_lfo_levels.indexOfEqual(l_name) };
 
 		// a menu parameter's choices are spread evenly over 0-127. it has no number box or bar
 		if ( l_controller[\menu] == true ) {
@@ -73,8 +77,19 @@
 			l_bar.addit(l_panel,Rect(0,0,88,20),l_ccname,gui.blue,\control_change);
 			l_bar.view.toolTip_(l_help);
 			l_bar.updateit(0.5);
+			l_last_bar=l_bar;
 		});
 		gui.params.put(l_name,[ l_text,l_bar ]);
+		};
+
+		// at the end of an lfo's box, its level strip goes in the gap along the bottom
+		if ( (l_counter == 2) && (l_strip_index != nil) ) {
+			var l_strip=gui.m_strip_proto().copy;
+			l_strip.addit(l_panel,110@4,gui.blue);
+			l_strip.view.bounds=Rect(l_last_title.bounds.left,l_last_bar.view.bounds.bottom+1,110,4);
+			l_strip.view.toolTip_("This LFO's output now, scaled by its level.\nMiddle = zero, ends = full level either way");
+			gui.inst_lfo_strips[l_strip_index]=l_strip;
+			l_strip_index=nil;
 		};
 
 		l_counter = l_counter + 1;

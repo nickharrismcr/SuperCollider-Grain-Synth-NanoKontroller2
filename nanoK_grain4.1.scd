@@ -601,9 +601,20 @@ AppClock.sched(4,{
 
 	// no instrument yet if waiting for a sample to be chosen
 	if ( g_multi.m_active() != nil ) { g_gui.m_update_gui_sequencer(); };
-	g_multi.m_update_modulators();
+	g_gui.m_update_lfo_strips();
 	0.05;
 });
+
+// the lfos move their parameters 100 times a second, so fast ones get through. the gui hears every 5th update
+Routine({
+	var n=0;
+	4.wait;
+	loop {
+		g_multi.m_update_modulators(n % 5 == 0);
+		n=n+1;
+		0.01.wait;
+	};
+}).play(SystemClock);
 
 AppClock.sched(4,{
 	g_multi.m_seq_step();
@@ -620,6 +631,12 @@ o=OSCFunc( {
 	g_gui.m_update_gui_play_pos(inst_id,framepos);
 
 },'/tr',s.addr);
+
+// the instrument lfos' outputs, for the gui's level strips
+OSCFunc( {
+	|msg|
+	g_gui.inst_lfo_levels.put(msg[2].asInteger,msg[3..5]);
+},'/lfolev',s.addr);
 
 OSCFunc({
 	|  msg |

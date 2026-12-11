@@ -38,7 +38,7 @@ There are no classes. Each file in `lib/` evaluates to an **Event used as an obj
 
 - **`multi`** (`lib/multi.scd`) — the collection of up to 8 instruments, the active index, soloing, and the global buses/synths: `mixbus` → master `\out` synth (id 99), plus fx sends `fxbus`→`\jpv` (JPverb, "fx"), `fx2bus`→`\dubecho` ("fx2"), `fx3bus`→`\vst` ("fx3"). Also patch save/load (custom CSV with line-type prefixes, documented above `m_save_patch`) and instrument-sequencing.
 - **instrument** (`lib/instrument.scd`) — the prototype. `multi.m_new_instrument` creates each part as `Event.new(60, proto)` and calls `m_init`. Each instance owns: a `\grain` synth → per-instrument `\delay` and `\rev` synths → its `\out` channel-strip synth (vol/pan/lpf/3 aux sends to the global fx buses), 16 scenes, a 16×16 step sequencer, and a `modulator`.
-- **modulator** (`lib/modulator.scd`) — 8 `\lfo` synths writing to control buses; `m_update` (polled from an AppClock loop at 20 Hz) reads the buses with `getSynchronous` and applies them as offsets via `inst.m_add_lfo`.
+- **modulator** (`lib/modulator.scd`) — 8 `\lfo` synths writing to control buses; `m_update` (polled from a SystemClock routine at 100 Hz; the GUI is told about every 5th update) reads the buses with `getSynchronous` and applies them as offsets via `inst.m_add_lfo`.
 - **gui** (`lib/gui.scd` + `lib/gui/*`) — one window; `mode` selects the panel: 0 instrument params, 1 mixer, 2 fx (JPverb), 3 fx2 (dubecho), further tabs for fx3/LFO/code. `m_get_mode()` is consulted by MIDI handlers to decide what knobs/sliders mean.
 - **api** (`lib/api.scd`, bound to interpreter var `x` and `~x`) — live-coding entry points; registers custom event types `\mset \mpan \maux \maux2 \maux3 \mfx2 \msolo` so `Pbind(type: \mset, inst:, param:, val:, ...)` drives instrument params. Header comment in the file documents them.
 
@@ -62,7 +62,8 @@ Everything is decoupled via `MyNotificationCenter.register(object, message, list
 ### Clocks
 
 - `t = TempoClock(16)` ticks `multi.m_tick_seqs` (step sequencers); BPM changes set `t.tempo_(32*bpm/60)`.
-- AppClock loops: GUI sequencer/modulator refresh every 0.05 s; instrument-sequence stepping every `inst_seq_step_time`.
+- SystemClock routine: LFOs applied to their targets every 0.01 s.
+- AppClock loops: GUI sequencer and LFO level strip refresh every 0.05 s; instrument-sequence stepping every `inst_seq_step_time`.
 - GUI-touching code from non-AppClock contexts must be wrapped in `{ ... }.defer`.
 
 ## Gotchas
