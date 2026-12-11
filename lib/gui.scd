@@ -298,7 +298,8 @@ m_update_param_gui: {
 			if ( widget.view.isKindOf(UserView)) {
 				try {
 					if (( val != nil), {
-						text.string_("%".format(val));
+						// lfo-modulated values arrive as floats: show whole numbers like the controls do
+						text.string_("%".format(if (val.isKindOf(Float)) { val.round.asInteger } { val }));
 						widget.updateit(val.linlin(0,127,0.0,1.0));
 					});
 
