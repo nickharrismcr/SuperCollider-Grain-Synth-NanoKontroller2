@@ -187,10 +187,11 @@
 	SynthDef(\out, {
 
 		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,aux3,aux3lev=0.0,lpfreq=20000,muteramp=2,
-		volmod=0.0,mvolmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,panmod=0.0,lpfmod=0.0,modgate=1.0|
+		volmod=0.0,mvolmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,panmod=0.0,lpfmod=0.0,modgate=1.0,
+		auxpre=0,aux2pre=0,aux3pre=0|
 		var inp,nl,nr,bal;
 		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
-		var rampgate,fade,post,metersig;
+		var rampgate,fade,post,metersig,sendgain;
 		inp=In.ar(in,2)/2 ;
 		// move to a new level over muteramp seconds, evenly in dB, with -60 dB as silence.
 		// ( Lag got most of the way in the first tenth of the time, so long ramps sounded immediate )
@@ -221,11 +222,13 @@
 		lev_peak=K2A.ar(Peak.ar(metersig, lev_delimp).lag(0, 3));
 		SendReply.kr(lev_imp, "/level", [id,lev_amp,lev_peak]);
 
-		// sends are after the level, so they fade with it on mute and level changes
+		// a send is after the level ( post, pre 0 ), so it fades with it, or before it ( pre 1 ), so the level doesn't change
+		// it. either way it fades out on mute, as the lfo offsets do. switching crossfades so it doesn't click
+		sendgain={ |pre| var p=Lag.kr(pre,0.05); (rampvol*(1-p))+(rampgate*p) };
 		Out.ar(out,post);
-		Out.ar(aux,rampvol*lpf*rampaux);
-		Out.ar(aux2,rampvol*lpf*rampaux2);
-		Out.ar(aux3,rampvol*lpf*rampaux3);
+		Out.ar(aux,sendgain.(auxpre)*lpf*rampaux);
+		Out.ar(aux2,sendgain.(aux2pre)*lpf*rampaux2);
+		Out.ar(aux3,sendgain.(aux3pre)*lpf*rampaux3);
 			
 
 	}).add;

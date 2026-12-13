@@ -42,6 +42,8 @@ aux2:0,
 aux2_matched:false,
 aux3:0,
 aux3_matched:false,
+// whether each send ( 1 reverb, 2 echo, 3 vst ) is taken before the channel's level ( pre ) or after it ( post, the default )
+send_pre:nil,
 lpfreq:127,
 // mixer settings an lfo can move, as well as the instrument parameters
 mix_lfo_params:[ "mix level", "mix pan", "mix lpf", "mix rev send", "mix echo send", "mix vst send" ],
@@ -440,6 +442,24 @@ m_setaux3: {
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
 //------------------------------------------------------------------------------------------------------------------------
+// take send which ( 1 reverb, 2 echo, 3 vst ) before the channel's level ( pre true ) or after it ( false )
+m_set_send_pre: {
+	|  self,which,pre |
+	if ( [ 1,2,3 ].includes(which) ) {
+		if ( self.send_pre == nil ) { self.send_pre=[ false,false,false ] };
+		self.send_pre[which-1]=pre;
+		self.out.set([ \auxpre,\aux2pre,\aux3pre ][which-1],if ( pre ) { 1 } { 0 });
+		MyNotificationCenter.notify(\inst,\mixchange);
+	} {
+		Log(\instrument).warning("inst id % : unknown send [%]",self.id,which);
+	};
+},
+// whether send which ( 1-3 ) is pre the level
+m_send_pre: {
+	|  self,which |
+	(self.send_pre ? [ false,false,false ])[which-1];
+},
+//------------------------------------------------------------------------------------------------------------------------
 // toggle instrument mute
 m_toggle_mute: {
 	|  self | 
@@ -667,6 +687,9 @@ m_patch_settings: {
 		[ \aux, self.aux ],
 		[ \aux2, self.aux2 ],
 		[ \aux3, self.aux3 ],
+		[ \aux_pre, self.m_send_pre(1) ],
+		[ \aux2_pre, self.m_send_pre(2) ],
+		[ \aux3_pre, self.m_send_pre(3) ],
 		[ \mute, self.mute == 0 ],
 		[ \scene, self.scene ],
 		[ \seq_steps, self.seq_columns ],
@@ -687,6 +710,9 @@ m_set_patch_setting: {
 		\aux, { self.m_setaux(val.asFloat,true); },
 		\aux2, { self.m_setaux2(val.asFloat,true); },
 		\aux3, { self.m_setaux3(val.asFloat,true); },
+		\aux_pre, { self.m_set_send_pre(1,val=="true"); },
+		\aux2_pre, { self.m_set_send_pre(2,val=="true"); },
+		\aux3_pre, { self.m_set_send_pre(3,val=="true"); },
 		\mute, { self.m_set_mute(val=="true"); },
 		\scene, { self.scene=val.asInteger; },
 		\seq_steps, { self.seq_columns=val.asInteger; },

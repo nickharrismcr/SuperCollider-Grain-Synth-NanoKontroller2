@@ -11,6 +11,8 @@ mixer_pans:nil,
 mixer_auxs:nil,
 mixer_aux2s:nil,
 mixer_aux3s:nil,
+// each channel's pre/post buttons for its 3 sends
+mixer_pres:nil,
 mixer_lpfs:nil,
 bank_items:nil,
 mappings:nil,
@@ -550,6 +552,14 @@ m_update_mixer: {
 				# text,bar = item;
 				bar.setcolor(Color.gray(0.4));
 			});
+		};
+		self.mixer_pres.do {
+			|  buttons,id |
+			var inst=self.multi.list.at(id);
+			buttons.do { |button,n|
+				button.enabled_(inst != nil);
+				button.value_(if ( (inst != nil) and: { inst.m_send_pre(n+1) } ) { 1 } { 0 });
+			};
 		};
 		Log(\gui).debug("m_update_mixer done");
 	}.defer;

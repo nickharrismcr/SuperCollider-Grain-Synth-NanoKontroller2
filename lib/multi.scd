@@ -99,6 +99,11 @@ m_init: {
 		| name, button |
 		self.m_active().m_stepcontrol_gui(name,button);
 	});
+	// a mixer send's pre/post button: channel num ( 0-7 ), which is 1 reverb, 2 echo, 3 vst
+	MyNotificationCenter.register( \gui, \send_pre_change, this, {
+		| num, which, pre |
+		self.m_get(num.asInteger) !? { |inst| inst.m_set_send_pre(which,pre) };
+	});
 	MyNotificationCenter.register( \gui, \lfo_change, this, {
 		| name, val | 
 		self.m_active().m_setlfo_gui(name,val);

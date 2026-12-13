@@ -6,6 +6,8 @@
 	maux  : set instrument channel aux level ( inst=inst no, val=level )
 	maux2 : set instrument channel aux2 level ( inst=inst no, val=level )
 	maux3 : set instrument channel aux3 level ( inst=inst no, val=level )
+	mpre  : take a send before the channel's level or after it ( inst=inst no, send=1 reverb, 2 echo, 3 vst,
+	        val=true for pre, false for post )
 	mfx2  : set fx2 parameter ( param=param name, val=value )
 	msolo : solo an instrument ( inst = inst no ) 
 
@@ -45,6 +47,7 @@
 		Event.addEventType(\maux, { x.maux(~inst,~val); });
 		Event.addEventType(\maux2, { x.maux2(~inst,~val); });
 		Event.addEventType(\maux3, { x.maux3(~inst,~val); });
+		Event.addEventType(\mpre, { x.mpre(~inst,~send,~val); });
 		Event.addEventType(\mfx2, { x.mfx2(~param,~val); });
 		Event.addEventType(\msolo, { x.msolo(~inst); });
 	},
@@ -77,6 +80,11 @@
 		|self,inst,val|
 		Log(\api).debug("maux3 inst % val %",inst,val);
 		self.multi.m_get(inst).m_setaux3(val,true);
+	},
+	mpre: {
+		|self,inst,send,pre|
+		Log(\api).debug("mpre inst % send % pre %",inst,send,pre);
+		self.multi.m_get(inst).m_set_send_pre(send,[ true,1,"pre",\pre ].includesEqual(pre));
 	},
 	mfx2: {
 		|self,param,val|
