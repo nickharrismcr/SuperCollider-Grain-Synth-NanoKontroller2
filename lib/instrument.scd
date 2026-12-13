@@ -703,13 +703,15 @@ m_patch_settings: {
 // apply a setting loaded from a patch
 m_set_patch_setting: {
 	|  self,name,val | 
+	// a mixer value: whole numbers come back as integers, so the mixer shows 127, not 127.0
+	var mixval={ var f=val.asFloat; if ( f == f.round ) { f.asInteger } { f } };
 	switch ( name.asSymbol,
-		\vol, { self.m_setvol(val.asFloat,true); },
-		\pan, { self.m_setpan(val.asFloat,true); },
-		\lpf, { self.m_set_mix_lpf(val.asFloat,true); },
-		\aux, { self.m_setaux(val.asFloat,true); },
-		\aux2, { self.m_setaux2(val.asFloat,true); },
-		\aux3, { self.m_setaux3(val.asFloat,true); },
+		\vol, { self.m_setvol(mixval.value,true); },
+		\pan, { self.m_setpan(mixval.value,true); },
+		\lpf, { self.m_set_mix_lpf(mixval.value,true); },
+		\aux, { self.m_setaux(mixval.value,true); },
+		\aux2, { self.m_setaux2(mixval.value,true); },
+		\aux3, { self.m_setaux3(mixval.value,true); },
 		\aux_pre, { self.m_set_send_pre(1,val=="true"); },
 		\aux2_pre, { self.m_set_send_pre(2,val=="true"); },
 		\aux3_pre, { self.m_set_send_pre(3,val=="true"); },
