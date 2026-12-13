@@ -23,7 +23,7 @@ It is developed and tested on Windows 10 with SuperCollider 3.13.
 - Up to 8 instruments, each with its own sample
 - 16 scenes per instrument, to store and recall its sound
 - A 16 step sequencer per instrument that plays its scenes
-- 6 LFOs per instrument, each able to move any instrument parameter or the instrument's mixer level, pan, LPF and sends
+- 6 LFOs per instrument, running on the server, each able to move any instrument parameter except scan sync, or the instrument's mixer level, pan, LPF and sends
 - Mixer with level, low pass filter, pan, mute, solo and three effect sends
 - Patches that save everything except the Code tab
 - Recording to disk, and playing a sound file along with the instruments

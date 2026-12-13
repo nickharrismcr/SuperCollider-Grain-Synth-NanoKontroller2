@@ -16,6 +16,8 @@ m_init: {
 			group:1,
 			order:1,
 			name:"master vol",
+			// how an lfo moves it on the server: the same curve as func. see the modulator
+			mod:( node:\out, arg:\mvolmod, lo:0, hi:1, curve:\lin, offset:true ),
 			help:"Overall volume of this instrument.\nSame as its level in the mixer",
 			lastval:0,
 			matched:false,
@@ -34,6 +36,7 @@ m_init: {
 			group:1,
 			order:2,
 			name:"lpf",
+			mod:( node:\grain, arg:\lpf, lo:100, hi:10000, curve:\exp ),
 			help:"Low pass filter: turn down to remove high frequencies",
 			lastval:0,
 			matched:false,
@@ -51,6 +54,7 @@ m_init: {
 			group:1,
 			order:3,
 			name:"hpf",
+			mod:( node:\grain, arg:\hpf, lo:50, hi:8000, curve:\lin ),
 			help:"High pass filter: turn up to remove low frequencies",
 			lastval:0,
 			matched:false,
@@ -68,6 +72,7 @@ m_init: {
 			group:2,
 			order:4,
 			name:"grain rate",
+			mod:( node:\grain, arg:\trate, lo:0.1, hi:300, curve:\lin ),
 			help:"How many grains are played per second, up to 300",
 			lastval:0,
 			matched:false,
@@ -84,6 +89,7 @@ m_init: {
 			group:2,
 			order:5,
 			name:"grain rate jitter",
+			mod:( node:\grain, arg:\grate_jit, lo:0, hi:1, curve:\lin ),
 			help:"Randomly speeds up the grain rate,\nby up to 6 grains per second",
 			lastval:0,
 			matched:false,
@@ -101,6 +107,7 @@ m_init: {
 			group:2,
 			order:6,
 			name:"distortion",
+			mod:( node:\grain, arg:\disto_amt, lo:0.0001, hi:1.0, curve:\lin ),
 			help:"Blends from clean to distorted",
 			lastval:0,
 			matched:false,
@@ -116,6 +123,7 @@ m_init: {
 			group:3,
 			order:7,
 			name:"pitch",
+			mod:( node:\grain, arg:\rate, curve:\ratio ),
 			help:"Pitch of the grains, in steps of the scale\nchosen in the Scale menu",
 			lastval:0,
 			matched:false,
@@ -125,7 +133,7 @@ m_init: {
 				// set by multi.m_set_scale. min stops 127 running off the end
 				var ratios=inst.multi.scale_ratios;
 				inst.sample_rate=ratios.at(val.linlin(0,127,0.001,ratios.size ).asInteger.min(ratios.size-1));
-				inst.grain.set(\rate, inst.sample_rate + inst.fine_rate);
+				inst.grain.set(\rate, inst.sample_rate);
 			},
 
 			randomizable:true
@@ -135,6 +143,7 @@ m_init: {
 			group:3,
 			order:8,
 			name:"pitch jitter",
+			mod:( node:\grain, arg:\pitch_jit, lo:0.001, hi:3.0, curve:\exp ),
 			help:"Random pitch change for each grain.\nSmall amounts detune, large amounts scatter the pitch",
 			lastval:0,
 			matched:false,
@@ -151,6 +160,7 @@ m_init: {
 			group:3,
 			order:9,
 			name:"fine pitch",
+			mod:( node:\grain, arg:\finerate, lo:-0.2, hi:0.2, curve:\lin ),
 			help:"Small pitch adjustment without scale steps.\n64 = centre",
 			lastval:0,
 			matched:false,
@@ -158,7 +168,7 @@ m_init: {
 			func:{
 				|self,val,inst|
 				inst.fine_rate=val.linlin(0,127,-0.2,0.2 );
-				inst.grain.set(\rate,inst.sample_rate+inst.fine_rate);
+				inst.grain.set(\finerate,inst.fine_rate);
 			},
 
 			randomizable:false
@@ -168,6 +178,7 @@ m_init: {
 			group:4,
 			order:10,
 			name:"position",
+			mod:( node:\grain, arg:\pos, lo:0, hi:1, curve:\lin ),
 			help:"Where in the sample the grains are taken from",
 			lastval:0,
 			matched:false,
@@ -175,7 +186,7 @@ m_init: {
 			func:{
 				|self,val,inst|
 				inst.sample_pos=val.linlin(0,127,0,1 );
-				inst.grain.set(\pos,inst.sample_pos+inst.sample_pos_fine);
+				inst.grain.set(\pos,inst.sample_pos);
 				MyNotificationCenter.notify(\multi, \grain_window, inst);
 			},
 
@@ -187,6 +198,7 @@ m_init: {
 			group:4,
 			order:11,
 			name:"fine position",
+			mod:( node:\grain, arg:\posfine, lo:-0.02, hi:0.02, curve:\lin ),
 			help:"Small adjustment to the position.\n64 = centre",
 			lastval:0,
 			matched:false,
@@ -194,7 +206,7 @@ m_init: {
 			func:{
 				|self,val,inst|
 				inst.sample_pos_fine=val.linlin(0,127,-0.02,0.02 );
-				inst.grain.set(\pos,inst.sample_pos+inst.sample_pos_fine);
+				inst.grain.set(\posfine,inst.sample_pos_fine);
 				MyNotificationCenter.notify(\multi, \grain_window, inst);
 			},
 			randomizable:true
@@ -222,6 +234,7 @@ m_init: {
 			group:5,
 			order:13,
 			name:"grain duration",
+			mod:( node:\grain, arg:\dur, lo:0.01, hi:1, curve:\lin ),
 			help:"Length of each grain, 10 ms to 1 second",
 			lastval:0,
 			matched:false,
@@ -239,6 +252,7 @@ m_init: {
 			group:5,
 			order:14,
 			name:"grain attack",
+			mod:( node:\grain, arg:\grain_att, lo:0, hi:1, curve:\lin, mul:\grain_dur ),
 			help:"Fade in time of each grain, as a fraction of its duration.\nSet again after changing grain duration",
 			lastval:0,
 			matched:false,
@@ -256,6 +270,7 @@ m_init: {
 			group:5,
 			order:15,
 			name:"grain release",
+			mod:( node:\grain, arg:\grain_rel, lo:0, hi:1, curve:\lin, mul:\grain_dur ),
 			help:"Fade out time of each grain, as a fraction of its duration.\nSet again after changing grain duration",
 			lastval:0,
 			matched:false,
@@ -273,6 +288,7 @@ m_init: {
 			group:6,
 			order:16,
 			name:"volume",
+			mod:( node:\grain, arg:\amp, lo:0, hi:1, curve:\lin ),
 			help:"Dry volume of the grains.\nDoes not change the level sent to delay and reverb",
 			lastval:0,
 			matched:false,
@@ -289,6 +305,7 @@ m_init: {
 			group:6,
 			order:17,
 			name:"ring lev",
+			mod:( node:\grain, arg:\ringmod_lev, lo:0, hi:1, curve:\lin ),
 			help:"Blends in ring modulation",
 			lastval:0,
 			matched:false,
@@ -305,6 +322,7 @@ m_init: {
 			group:6,
 			order:18,
 			name:"ring freq",
+			mod:( node:\grain, arg:\ringmod_freq, lo:30, hi:2000, curve:\lin ),
 			help:"Ring modulation frequency, 30 Hz to 2 kHz",
 			lastval:0,
 			matched:false,
@@ -321,6 +339,7 @@ m_init: {
 			group:7,
 			order:19,
 			name:"delay send",
+			mod:( node:\grain, arg:\sendonelev, lo:0, hi:1, curve:\lin ),
 			help:"Amount sent to this instrument's delay",
 			lastval:0,
 			matched:false,
@@ -337,6 +356,7 @@ m_init: {
 			group:7,
 			order:20,
 			name:"delay mod",
+			mod:( node:\del, arg:\moddepth, lo:0, hi:0.01, curve:\lin ),
 			help:"Depth of delay time wobble",
 			lastval:0,
 			matched:false,
@@ -353,6 +373,7 @@ m_init: {
 			group:7,
 			order:21,
 			name:"del mod rate",
+			mod:( node:\del, arg:\modrate, lo:0.1, hi:10, curve:\exp ),
 			help:"Speed of delay time wobble, 0.1 to 10 Hz",
 			lastval:0,
 			matched:false,
@@ -369,6 +390,7 @@ m_init: {
 			group:8,
 			order:22,
 			name:"reverb send",
+			mod:( node:\grain, arg:\sendtwolev, lo:0, hi:1, curve:\lin ),
 			help:"Amount sent to this instrument's own reverb.\nThe Reverb tab is a separate, shared reverb",
 			lastval:0,
 			matched:false,
@@ -386,6 +408,7 @@ m_init: {
 			group:8,
 			order:23,
 			name:"reverb time",
+			mod:( node:\rev, arg:\time, lo:1, hi:30, curve:\lin ),
 			help:"Decay time of this instrument's reverb, 1 to 30 seconds",
 			lastval:0,
 			matched:false,
@@ -403,6 +426,7 @@ m_init: {
 			group:8,
 			order:24,
 			name:"reverb damp",
+			mod:( node:\rev, arg:\damp, lo:0, hi:1, curve:\lin ),
 			help:"Damps the high frequencies of this instrument's reverb",
 			lastval:0,
 			matched:false,
@@ -419,6 +443,7 @@ m_init: {
 			group:9,
 			order:25,
 			name:"amp LFO level",
+			mod:( node:\grain, arg:\vol_lfo_amt, lo:0, hi:1, curve:\lin ),
 			help:"Depth of volume modulation (tremolo)",
 			lastval:0,
 			matched:false,
@@ -434,6 +459,7 @@ m_init: {
 			group:9,
 			order:26,
 			name:"amp LFO rate",
+			mod:( node:\grain, arg:\vol_lfo_freq, lo:0.01, hi:10, curve:\exp ),
 			help:"Speed of volume modulation, 0.01 to 10 Hz",
 			lastval:0,
 			matched:false,
@@ -449,6 +475,7 @@ m_init: {
 			group:9,
 			order:27,
 			name:"amp LFO shape",
+			mod:( node:\grain, arg:\vol_lfo_shape, lo:0, hi:1, curve:\lin ),
 			help:"Shape of volume modulation.\n0 = ramp down, 64 = triangle, 127 = ramp up",
 			lastval:0,
 			matched:false,
@@ -464,6 +491,7 @@ m_init: {
 			group:10,
 			order:28,
 			name:"posn lfo level",
+			mod:( node:\grain, arg:\pos_lfo_level, lo:0, hi:0.1, curve:\lin ),
 			help:"How far the position is modulated,\nup to a tenth of the sample either way",
 			lastval:0,
 			matched:false,
@@ -481,6 +509,7 @@ m_init: {
 			group:10,
 			order:29,
 			name:"posn lfo rate",
+			mod:( node:\grain, arg:\pos_lfo_rate, lo:0.001, hi:10, curve:\exp ),
 			help:"Speed of position modulation, 0.001 to 10 Hz",
 			lastval:0,
 			matched:false,
@@ -496,6 +525,7 @@ m_init: {
 			group:10,
 			order:30,
 			name:"posn lfo shape",
+			mod:( node:\grain, arg:\pos_lfo_shape, lo:0, hi:1, curve:\lin ),
 			help:"Shape of position modulation.\n0 = smooth triangle, 127 = random jumps",
 			lastval:0,
 			matched:false,
@@ -511,6 +541,7 @@ m_init: {
 			group:11,
 			order:31,
 			name:"lpf lfo level",
+			mod:( node:\grain, arg:\lpf_lfo_amt, lo:0, hi:0.99, curve:\lin ),
 			help:"Depth of low pass filter modulation",
 			lastval:0,
 			matched:false,
@@ -526,6 +557,7 @@ m_init: {
 			group:11,
 			order:32,
 			name:"lpf lfo rate",
+			mod:( node:\grain, arg:\lpf_lfo_freq, lo:0.001, hi:10, curve:\exp ),
 			help:"Speed of low pass filter modulation, 0.001 to 10 Hz",
 			lastval:0,
 			matched:false,
@@ -541,6 +573,7 @@ m_init: {
 			group:11,
 			order:33,
 			name:"lpf lfo shape",
+			mod:( node:\grain, arg:\lpf_lfo_shape, lo:0, hi:1, curve:\lin ),
 			help:"Shape of low pass filter modulation.\n0 = ramp down, 64 = triangle, 127 = ramp up",
 			lastval:0,
 			matched:false,
@@ -556,6 +589,7 @@ m_init: {
 			group:12,
 			order:34,
 			name:"scan rate",
+			mod:( node:\grain, arg:\scanrate, lo:0.01, hi:6.0, curve:\exp, mul:\scan_rate_range ),
 			help:"How fast playback sweeps through the scan width",
 			lastval:0,
 			matched:false,
@@ -574,6 +608,7 @@ m_init: {
 			group:12,
 			order:35,
 			name:"scan shape",
+			mod:( node:\grain, arg:\scanshape, lo:0, hi:1, curve:\lin ),
 			help:"Shape of the scan sweep.\n0 = ramp down, 64 = triangle, 127 = ramp up",
 			lastval:0,
 			matched:false,
@@ -589,6 +624,7 @@ m_init: {
 			group:12,
 			order:36,
 			name:"scan width",
+			mod:( node:\grain, arg:\scanwidth, lo:0, hi:1, curve:\lin ),
 			help:"How much of the sample the scan sweeps over.\n0 = none, 127 = the whole sample",
 			lastval:0,
 			matched:false,
@@ -607,6 +643,7 @@ m_init: {
 			group:13,
 			order:37,
 			name:"duration jitter",
+			mod:( node:\grain, arg:\durjitter, lo:0, hi:1, curve:\lin ),
 			help:"Randomly lengthens each grain, by up to 0.2 seconds",
 			lastval:0,
 			matched:false,
@@ -624,6 +661,7 @@ m_init: {
 			group:13,
 			order:38,
 			name:"pan jitter",
+			mod:( node:\grain, arg:\panwidth, lo:0, hi:1, curve:\lin ),
 			help:"Scatters the grains randomly across the stereo field",
 			lastval:0,
 			matched:false,
@@ -687,6 +725,7 @@ m_init: {
 			group:15,
 			order:43,
 			name:"delay time",
+			mod:( node:\del, arg:\dtime, lo:0.01, hi:2, curve:\lin ),
 			help:"Delay time of the left channel, up to 2 seconds.\nThe right channel is twice as long",
 			lastval:0,
 			matched:false,
@@ -704,6 +743,7 @@ m_init: {
 			group:15,
 			order:44,
 			name:"delay repeats",
+			mod:( node:\del, arg:\repeats, lo:1, hi:100, curve:\lin ),
 			help:"How long the echoes take to die away, 1 to 100 seconds",
 			lastval:0,
 			matched:false,

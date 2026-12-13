@@ -16,7 +16,10 @@
 			hpf=30,
 			trate=1,
 			rate=0.1,
+			// fine pitch and fine position, added to rate and pos. apart so an lfo can move each on its own
+			finerate=0,
 			pos=0.5,
+			posfine=0,
 			dur=0.5,
 			scanwidth=0,
 			scanrate=0.1,
@@ -55,7 +58,7 @@
 			slowclk = Impulse.kr(5);
 
 			durmod=Lag.kr(dur,0.02)+TRand.kr(0,0.2*durjitter,clk);
-			pitch=rate*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
+			pitch=(rate+finerate)*TRand.kr( 1-(0.5*pitch_jit),1+(2*pitch_jit),clk);
 			length=BufDur.kr(leftbuf);
 			frames=BufFrames.kr(rightbuf);
 			// the scan sweep, shaped like VarSaw( scanrate, 0, scanshape ), but a sync trigger restarts it
@@ -68,7 +71,7 @@
 			pos_lforand=TRand.kr(-0.5,0.5,Dust.kr(pos_lfo_rate));
 			pos_lfosaw=VarSaw.kr(pos_lfo_rate,0,0.5);
 			lfoscan=SelectX.kr(pos_lfo_shape, [ pos_lfosaw, pos_lforand ] )*pos_lfo_level;
-			scan= pos + linscan + lfoscan;
+			scan= pos + posfine + linscan + lfoscan;
 			spos= scan * length;
 			panleft= -1 + (TRand.kr(0,2,clk)*panwidth);
 			panright= 1 - (TRand.kr(0,2,clk)*panwidth);
@@ -178,7 +181,7 @@
 	SynthDef(\out, {
 
 		|in,out,aux,vol,pan=0.0,auxlev=0.0,id=0,aux2,aux2lev=0.0,aux3,aux3lev=0.0,lpfreq=20000,muteramp=2,
-		volmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,modgate=1.0|
+		volmod=0.0,mvolmod=0.0,auxmod=0.0,aux2mod=0.0,aux3mod=0.0,panmod=0.0,lpfmod=0.0,modgate=1.0|
 		var inp,nl,nr,bal;
 		var rampvol,rampaux,rampaux2,rampaux3,lev_imp,lev_delimp,lev_amp,lev_peak,lpf;
 		var rampgate,fade,post,metersig;
@@ -189,18 +192,19 @@
 			var db=VarLag.kr(level.max(0).ampdb.max(-60),muteramp);
 			db.dbamp*(db > -59.9);
 		};
-		// the *mod inputs are lfo offsets. they skip the mute ramp, lagged only enough to smooth the 100 Hz updates.
-		// modgate is 0 when muted, and ramps like the levels so the offsets fade out with them
+		// the *mod inputs are lfo offsets, mapped to the buses of the modulator's parmod synths. they skip the mute ramp.
+		// volmod is the mixer level's, mvolmod the master vol parameter's. modgate is 0 when muted, and ramps like
+		// the levels so the offsets fade out with them
 		rampgate=fade.(modgate);
-		rampvol=(fade.(vol)+(Lag.kr(volmod,0.05)*rampgate)).max(0);
+		rampvol=(fade.(vol)+(Lag.kr(volmod+mvolmod,0.05)*rampgate)).max(0);
 		rampaux=(fade.(auxlev)+(Lag.kr(auxmod,0.05)*rampgate)).max(0);
 		rampaux2=(fade.(aux2lev)+(Lag.kr(aux2mod,0.05)*rampgate)).max(0);
 		rampaux3=(fade.(aux3lev)+(Lag.kr(aux3mod,0.05)*rampgate)).max(0);
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
-		// lagged for the same reason, when an lfo moves them
-		bal=Balance2.ar(nl,nr,Lag.kr(pan,0.05));
-		lpf=LPF.ar(bal,Lag.kr(lpfreq,0.05));
+		// lagged so mixer changes don't click
+		bal=Balance2.ar(nl,nr,Lag.kr((pan+panmod).clip(-1,1),0.05));
+		lpf=LPF.ar(bal,Lag.kr((lpfreq+lpfmod).clip(10,20000),0.05));
 		post=lpf*rampvol;
 		// meter what goes to the mix, after pan, lpf, level and mute : the louder channel
 		metersig=max(post[0].abs,post[1].abs);
@@ -240,6 +244,23 @@
 		// would shrink fast lfos ( 0.1 s took a quarter off a 10 Hz sine ). the snh keeps its steps
 		sel=Select.kr(select,[sin,Lag.kr(rampup,0.01),Lag.kr(rampdn,0.01),rand,snh]);
 		Out.kr(out,sel);
+	}).add;
+
+	// an lfo-moved parameter: the base value ( 0-127, as the controls ) plus the lfos ( 63 each way at full level ) whose amts
+	// are 1, clipped to 0-127, then through the parameter's curve ( 0 lin, 1 exp, 2 a ratio from the scale in the ratios buffer )
+	// and times mul. the synth argument is mapped to out. with offset 1 it writes only the change the lfos make, for the *mod
+	// inputs of the out synth. lfos is the first of the instrument's 8 lfo buses
+	SynthDef(\parmod, { |out=0,lfos=0,amts=#[0,0,0,0,0,0,0,0],base=0,lo=0,hi=1,curve=0,mul=1,offset=0,ratios=0,nratios=1|
+		var curved, val;
+		curved={ |x|
+			Select.kr(curve,[
+				x.linlin(0,127,lo,hi),
+				x.linexp(0,127,lo,hi),
+				Index.kr(ratios,x.linlin(0,127,0.001,nratios).floor.min(nratios-1))
+			])*mul
+		};
+		val=(base+((In.kr(lfos,8)*amts).sum*63)).clip(0,127);
+		Out.kr(out,curved.(val)-(curved.(base)*offset));
 	}).add;
 
 	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1 |

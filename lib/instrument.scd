@@ -43,8 +43,18 @@ aux2_matched:false,
 aux3:0,
 aux3_matched:false,
 lpfreq:127,
-// mixer settings an lfo can move, as well as the instrument parameters. see m_add_mix_lfo
+// mixer settings an lfo can move, as well as the instrument parameters
 mix_lfo_params:[ "mix level", "mix pan", "mix lpf", "mix rev send", "mix echo send", "mix vst send" ],
+// how an lfo moves each, as the mod specs of the instrument mappings: through an offset input of the out synth, so the
+// mixer's own value ( the instrument field base ) keeps its mute ramp. see the modulator
+mix_mod_specs:Dictionary.newFrom([
+	"mix level", ( node:\out, arg:\volmod, lo:0, hi:1, curve:\lin, offset:true, base:\vol ),
+	"mix pan", ( node:\out, arg:\panmod, lo:-1, hi:1, curve:\lin, offset:true, base:\pan ),
+	"mix lpf", ( node:\out, arg:\lpfmod, lo:10, hi:20000, curve:\exp, offset:true, base:\lpfreq ),
+	"mix rev send", ( node:\out, arg:\auxmod, lo:0, hi:1, curve:\lin, offset:true, base:\aux ),
+	"mix echo send", ( node:\out, arg:\aux2mod, lo:0, hi:1, curve:\lin, offset:true, base:\aux2 ),
+	"mix vst send", ( node:\out, arg:\aux3mod, lo:0, hi:1, curve:\lin, offset:true, base:\aux3 )
+]),
 mygui:nil,
 trace:true,
 sequencer:nil,
@@ -77,6 +87,7 @@ m_init: {
 
 	Log(\instrument).debug("init");
 	self.mappings=mappings.deepCopy;
+	self.m_wrap_funcs();
 	self.lfo_mappings=lfo_mappings.deepCopy;
 	self.mygui=gui;
 	self.multi=multi;
@@ -107,6 +118,30 @@ m_init: {
 	// the lfo mappings were copied from the shared ones, which hold the last selected instrument's settings
 	self.m_show_lfo_defaults();
 	Log(\instrument).debug("init done");
+},
+// an lfo-moved parameter's synth argument is mapped to its parmod's bus, and setting the argument unmaps it. so while any
+// parameter is moved, each func also tells the modulator, which maps it again ( and keeps the parmod's base value up to
+// date ), in one bundle with the func's set so the server never plays the argument unmapped
+m_wrap_funcs: {
+	|  self |
+	self.mappings.m_get_all().do {
+		|  mapping |
+		var func=mapping[\func];
+		if ( (mapping[\mod] != nil) && (func != nil) ) {
+			mapping[\func]={
+				|  ev,val,inst |
+				var mod=inst.modulator;
+				if ( (mod == nil) or: { mod.mods.isEmpty } ) {
+					func.(ev,val,inst);
+				} {
+					s.makeBundle(nil,{
+						func.(ev,val,inst);
+						mod.m_param_changed(ev[\name],val);
+					});
+				};
+			};
+		};
+	};
 },
 // on init, is registered to be called on \midi_in event
 m_setcontrol: {
@@ -203,50 +238,6 @@ m_setlfo_gui: {
 		});
 
 	});
-},
-// update_gui false: don't redraw the parameter
-m_add_lfo: {
-
-	|  self,name,val,update_gui=true | 
-	var mapping,param,group,control,base,mod;
-	Log(\instrument).debug("lfo setcontrol % % ".format(name,val));
-	control=self.mappings.m_get_param(name);
-	mapping=self.mappings.m_get(control);
- 
-	if (( mapping != nil ), {
-		
-		param=mapping[\name];
-		base=mapping[\lastval];
-		mod=(base+val).clip(0,127);
-		Log(\instrument).debug(" inst id % : % = % => %    ".format(self.id,name,mod, mapping[\name]  ));
-		if (( mapping[\name] != nil ), {
-			mapping.func(mod,self);
-		});
-		if ( self.active && update_gui ) {
-			 	MyNotificationCenter.notify(\inst,\cc_change,Array.with(param,mod,mapping[\matched]));
-		};
-	},{
-		self.m_add_mix_lfo(name,val);
-	});
-},
-//------------------------------------------------------------------------------------------------------------------------
-// lfo offset ( -63 to 63 ) on a mixer setting, one of mix_lfo_params. the base values and the mixer display are unchanged
-m_add_mix_lfo: {
-
-	|  self,name,val |
-	// level and sends go to separate synth inputs, as the main ones are lagged by the mute ramp time.
-	// modgate fades the offset out when muted
-	var mod={ |base| (base+val).clip(0,127).linlin(0,127,0.0,1.0) - base.linlin(0,127,0.0,1.0) };
-
-	switch ( name,
-		"mix level", { self.out.set(\volmod,mod.(self.vol),\modgate,self.mute); },
-		"mix rev send", { self.out.set(\auxmod,mod.(self.aux),\modgate,self.mute); },
-		"mix echo send", { self.out.set(\aux2mod,mod.(self.aux2),\modgate,self.mute); },
-		"mix vst send", { self.out.set(\aux3mod,mod.(self.aux3),\modgate,self.mute); },
-		"mix pan", { self.out.set(\pan,(self.pan+val).clip(0,127).linlin(0,127,-1.0,1.0)); },
-		"mix lpf", { self.out.set(\lpfreq,(self.lpfreq+val).clip(0,127).linexp(0,127,10,20000)); },
-		{ Log(\instrument).debug("inst id % : no lfo target [%]",self.id,name); }
-	);
 },
 m_setcontrol_direct: {
 	|self,name,val|
@@ -351,6 +342,7 @@ m_setvol: {
 		self.vol = val;
 		// stays silent if muted
 		self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
+		self.modulator.m_mix_changed();
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -369,6 +361,7 @@ m_setpan: {
 		Log(\instrument).debug("pan %".format(val));
 		self.pan = val;
 		self.out.set(\pan,self.pan.linlin(0,127,-1.0,1.0 ));
+		self.modulator.m_mix_changed();
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -384,6 +377,7 @@ m_set_mix_lpf: {
 	Log(\instrument).debug("lpf %".format(val));
 	self.lpfreq = val;
 	self.out.set(\lpfreq,self.lpfreq.linexp(0,127,10,20000));
+	self.modulator.m_mix_changed();
  
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -401,6 +395,7 @@ m_setaux: {
 	},{
 		self.aux = val;
 		self.out.set(\auxlev,self.aux.linlin(0,127,0.0,1.0 ));
+		self.modulator.m_mix_changed();
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -418,6 +413,7 @@ m_setaux2: {
 	},{
 		self.aux2 = val;
 		self.out.set(\aux2lev,self.aux2.linlin(0,127,0.0,1.0 ));
+		self.modulator.m_mix_changed();
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -435,6 +431,7 @@ m_setaux3: {
 	},{
 		self.aux3 = val;
 		self.out.set(\aux3lev,self.aux3.linlin(0,127,0.0,1.0 ));
+		self.modulator.m_mix_changed();
 	});
 	MyNotificationCenter.notify(\inst,\mixchange);
 },
@@ -448,8 +445,8 @@ m_toggle_mute: {
 		self.mute=0.0;
 	});
 	Log(\instrument).debug("toggle mute % muted %",self.id,self.mute == 0);
-	// the sends follow the level in the out synth, so they fade out with it
-	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
+	// the sends follow the level in the out synth, so they fade out with it. so do the lfos' offsets
+	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ),\modgate,self.mute);
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -462,8 +459,8 @@ m_set_mute: {
 	},{
 		self.mute=1.0;
 	});
-	// the sends follow the level in the out synth, so they fade out with it
-	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ));
+	// the sends follow the level in the out synth, so they fade out with it. so do the lfos' offsets
+	self.out.set(\vol,self.mute*self.vol.linlin(0,127,0.0,1.0 ),\modgate,self.mute);
 	MyNotificationCenter.notify(\multi,\changed_inst,self.id);
 },
 //------------------------------------------------------------------------------------------------------------------------
@@ -878,10 +875,6 @@ m_set_seq_mute_ramp_down: {
 	self.grain.set(\mute_time_down,self.seq_mute_ramp_down);
 },
 //--------------------------------------------------------
-m_update_modulator: {
-	|  self, update_gui=true |
-	self.modulator.m_update(update_gui);
-},
 //--------------------------------------------------------
 // put all lfos back to their starting settings ( used by paste )
 m_reset_lfos: {

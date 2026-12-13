@@ -54,6 +54,8 @@ scales:[
 scale:"i-iv-v",
 // rate ratios the pitch knob picks from, built from scale by m_set_scale
 scale_ratios:nil,
+// the same ratios on the server, for an lfo moving pitch. see the \parmod synth
+ratio_buf:nil,
 // a copied instrument's patch lines, split into fields, or nil. see m_copy_instrument
 clipboard:nil,
 m_init: {
@@ -143,6 +145,8 @@ m_start_synths: {
 	self.fx=Synth(\jpv, self.m_fx_args());
 	self.fx2=Synth(\dubecho, self.m_fx2_args());
 	self.vst_controller=VSTPluginController(self.fx3);
+	// room for the longest scale: 12 notes in 10 octaves
+	self.ratio_buf=Buffer.alloc(s,128,1,{ |buf| self.scale_ratios !? { buf.setnMsg(0,self.scale_ratios) } });
 	Log(\multi).debug("buses: mix % fx % fx2 % fx3 %",self.mixbus.index,self.fxbus.index,self.fx2bus.index,self.fx3bus.index);
 	Log(\multi).debug("nodes: out % fx % fx2 % fx3 %",self.out.nodeID,self.fx.nodeID,self.fx2.nodeID,self.fx3.nodeID);
 },
@@ -777,16 +781,6 @@ m_load_vst: {
 	};
 },
 //------------------------------------------------------------------------------------------------------------------------
-// update_gui false: move the parameters but don't redraw them
-m_update_modulators: {
-	| self, update_gui=true | 
-
-	self.list.do {
-		|inst|
-		inst.m_update_modulator(update_gui);
-	}
-},
-//------------------------------------------------------------------------------------------------------------------------
 m_set_mute_ramp_times: {
 	| self, val | 
 
@@ -830,6 +824,7 @@ m_set_scale: {
 	self.scale=entry[0];
 	midi=Array.fill(octaves, { |i| entry[1] + (12 * i) + 12 }).flat;
 	self.scale_ratios=midi.midicps / tonic.midicps;
+	self.ratio_buf !? { self.ratio_buf.setn(0,self.scale_ratios) };
 	Log(\multi).debug("Scale = % %",self.scale,entry[1]);
 
 	self.list.do {

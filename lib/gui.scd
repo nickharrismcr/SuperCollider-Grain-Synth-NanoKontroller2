@@ -330,7 +330,7 @@ m_update_param_gui: {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // update the waveform display selection.
-// an lfo on position asks 100 times a second, so redraw each instrument's at most every 0.03 s, with its latest values
+// an lfo on position asks 20 times a second, so redraw each instrument's at most every 0.03 s, with its latest values
 m_update_gui_grain_window: {
 
 	|  self, inst | 
@@ -348,14 +348,17 @@ m_draw_gui_grain_window: {
 
 	|  self, inst | 
 
-	var pos,size;
+	var pos,size,mod;
 
 	{
 		//Log(\gui).debug("m_update_gui_grain_window");
 		// the window may have closed while this waited
 		if ( inst.soundFileView.notNil and: { inst.soundFileView.isClosed.not } ) {
-			pos=inst.soundFileView.numFrames * ( inst.sample_pos_fine + inst.sample_pos - ( inst.scan_width/2 ));
-			size=inst.soundFileView.numFrames * inst.scan_width;
+			// where the lfos have moved them to, if they move them
+			mod=inst.modulator;
+			pos=inst.soundFileView.numFrames * ( mod.m_shown_value("fine position",inst.sample_pos_fine)
+				+ mod.m_shown_value("position",inst.sample_pos) - ( mod.m_shown_value("scan width",inst.scan_width)/2 ));
+			size=inst.soundFileView.numFrames * mod.m_shown_value("scan width",inst.scan_width);
 
 			if ( size < 5000,{ size =5000; });
 			inst.soundFileView.setSelection(0,[ pos, size ]);
