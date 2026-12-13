@@ -204,7 +204,8 @@
 	l_bpm = NumberBox.new(gui.win,Rect(1250,5,40,20));
 	gui.bpm_box=l_bpm;
 	l_bpm.step_(1);
-	l_bpm.value_(60.0);
+	// the sequencers' starting tempo
+	l_bpm.value_(gui.multi.bpm);
 	l_bpm.background = gui.darkblue;
 	l_bpm.toolTip_("Tempo of the step sequencers");
 	l_bpm.normalColor = Color.white;

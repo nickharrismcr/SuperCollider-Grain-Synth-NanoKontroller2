@@ -35,7 +35,7 @@
 (
 	multi:nil,
 	routines:nil,
-	slots:50,
+	slots:64,
 	code:nil,
 	minit: {
 		|self,multi|

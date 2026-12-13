@@ -11,7 +11,7 @@
 	~b=Pbind(*[
 		type: \mset,
 		inst: 2,
-		param: "vol",
+		param: "volume",
 		val: Prand([1,100],inf),
 		dur: Pget(\dur,repeats:inf)
 	]);

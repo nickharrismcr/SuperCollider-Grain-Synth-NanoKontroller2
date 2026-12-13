@@ -57,7 +57,7 @@ Everything is decoupled via `MyNotificationCenter.register(object, message, list
 - MIDI CC → `lib/midi_handler.scd` `m_update` maps CC number → control name, prefixes `SHIFT_1+`/`SHIFT_2+`/`SHIFT_3+` while REW/FF/STOP are held → `notify(\midi, \midi_in, [name, val])`. Note: the call into it in `f_midi_handler` is currently commented out, so hardware input is disabled.
 - scsynth → sclang: `\grain` sends `SendTrig` (`/tr`, play position for the waveform cursor); `\out` sends `SendReply` `/level` (meters). OSCFuncs at the bottom of the main script route these to the GUI.
 
-`NotificationCenter` stores one action per (object, message, listener). Most registrations pass `this` (the Interpreter) as listener, so two registrations of the same object+message from anywhere overwrite each other — e.g. `multi.m_init`'s `\midi,\midi_in` replaces the one from `f_set_general_actions`. Use a distinct listener object when adding handlers.
+`NotificationCenter` stores one action per (object, message, listener). Most registrations pass `this` (the Interpreter) as listener, so two registrations of the same object+message from anywhere overwrite each other. `multi.m_init` registers its `\midi,\midi_in` handler for `self` so the main script's ( `f_set_general_actions`, the nanoKONTROL2 buttons ) survives. Use a distinct listener object when adding handlers.
 
 ### Clocks
 
@@ -67,6 +67,6 @@ Everything is decoupled via `MyNotificationCenter.register(object, message, list
 
 ## Gotchas
 
-- **Single-letter interpreter variables are shared global state.** The main block uses `s` (server), `t` (TempoClock), `x` (api), `o` (OSCFunc), `f` (init fn). Live snippets reuse letters freely — `live/lfo.scd` does `t=0`, which clobbers the sequencer TempoClock. Prefer `~envir` vars or locals in new live code.
+- **Single-letter interpreter variables are shared global state.** The main block uses `s` (server), `t` (TempoClock), `x` (api), `o` (OSCFunc), `f` (init fn). Assigning one in live code ( `t=0` ) clobbers it: use `~envir` vars or locals in live snippets.
 - Logging: `Log(\gui|\multi|\instrument|\midi|\modulator|\notification|\api|\main)`; level set by `g_log_level` at the top of the main script, and `g_log_to_file` redirects all logs to `g_log_file`.
 - Line endings are mixed (some files CRLF, some LF, `.gitattributes` has `text=auto`). Preserve each file's existing endings when editing.

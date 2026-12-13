@@ -15,7 +15,6 @@ It is developed and tested on Windows 10 with SuperCollider 3.13.
 - [nanoKONTROL2](#nanokontrol2)
 - [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
-- [Known problems](#known-problems)
 - [Files](#files)
 
 ## What it does
@@ -501,7 +500,7 @@ For `param`, use:
 
 The knobs and sliders then change the selected instrument, as shown in [Instrument parameters](#instrument-parameters), while the Instrument tab is showing. A control does nothing until you move it to the parameter's current value, so the sound doesn't jump. Its number turns bright green when it has taken over.
 
-These are written but don't work at the moment (see [Known problems](#known-problems)):
+The buttons, and the knobs and sliders on the other tabs:
 
 | Control | Does |
 |---|---|
@@ -557,14 +556,6 @@ Then, in its `doesNotUnderstand` method, add this just before `^nil`:
 | No VSTs in the list | Check the folder in the `VSTPlugin.search` line |
 | The window doesn't fit | It's 1620 x 1080, and can't be resized |
 | Anything else | Set `g_log_level` to `\debug`, run the block again, and look in the post window |
-
-## Known problems
-
-- **nanoKONTROL2 buttons, Mixer and effects:** they do nothing even when MIDI is turned on, because `lib/multi.scd` replaces their event handler.
-- **BPM at startup:** the box says 60, but the sequencers run at 30 until you change it.
-- **Code tab:** there are 64 squares, but the last 14 can't store anything.
-- **`live/lambda_par3.scd`:** it sets a parameter called `vol`, which doesn't exist. It should be `volume`.
-- **`live/lfo.scd`:** it uses the variable `t`, which breaks the BPM control.
 
 ## Files
 

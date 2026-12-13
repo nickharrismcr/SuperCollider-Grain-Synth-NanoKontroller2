@@ -90,8 +90,9 @@ m_init: {
 	if ((self.fx_params==nil), { self.fx_params=Dictionary.new(); });
 	if ((self.fx2_params==nil), { self.fx2_params=Dictionary.new(); });
 
-	// wire MIDI cc change to instrument control change
-	MyNotificationCenter.register( \midi, \midi_in, this, {
+	// wire MIDI cc change to instrument control change. registered for self, not this: the main script's handler
+	// for the nanoKONTROL2 buttons is registered for this, and would be replaced
+	MyNotificationCenter.register( \midi, \midi_in, self, {
 		| name, val |
 		self.m_active().m_setcontrol(name,val);
 	});
