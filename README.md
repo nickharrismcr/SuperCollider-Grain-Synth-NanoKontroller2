@@ -273,7 +273,7 @@ The waveform shows the selected instrument's sample, the part of it being used, 
 | **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo |
 | **Reverb** | The shared reverb, and the volume of the Play button's file |
 | **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
-| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate and a level. A new instrument's LFOs start with no parameter, a sine, rate 64 (about one cycle every 3 seconds) and level 0; one added by clicking the next empty instrument button (or SET) copies the selected instrument's LFOs, and **Paste** brings the copied ones. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO. The thin strip under each LFO's level shows its output now: zero in the middle, full level at the ends |
+| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a rate, a sync and a level. **sync** locks the LFO to the BPM instead of its rate: one cycle lasts the length chosen, in bars of 4 beats (`1/4` is one beat, `1` a bar, up to `16` bars; `t` is a triplet and a dot means dotted), and every cycle starts in step with the sequencers. `off` uses the rate again. A new instrument's LFOs start with no parameter, a sine, rate 64 (about one cycle every 3 seconds), sync off and level 0; one added by clicking the next empty instrument button (or SET) copies the selected instrument's LFOs, and **Paste** brings the copied ones. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters at the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO. The thin strip under each LFO's level shows its output now: zero in the middle, full level at the ends |
 | **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
 | **Code** | [Live coding](#live-coding) |
 
@@ -406,7 +406,7 @@ Pdef(\pos).stop;
 
 For `param`, use:
 
-- **`\mset`:** any name in [Instrument parameters](#instrument-parameters), or an LFO setting. `lfo1par` is LFO 1's parameter, and `lfo1wave` (`"sine"`, `"ramp up"`, `"ramp down"`, `"rand"` or `"snh"`), `lfo1rate` and `lfo1lev` are its other settings. The rest are `lfo2par` to `lfo6lev`.
+- **`\mset`:** any name in [Instrument parameters](#instrument-parameters), or an LFO setting. `lfo1par` is LFO 1's parameter, and `lfo1wave` (`"sine"`, `"ramp up"`, `"ramp down"`, `"rand"` or `"snh"`), `lfo1rate`, `lfo1sync` (`"off"` or a length from the sync menu, such as `"1/4"`) and `lfo1lev` are its other settings. The rest are `lfo2par` to `lfo6lev`.
 - **`\mfx2`:** `FX level`, `length`, `lpf`, `feedback`, `sep`, `hpf`, `rev send` or `VST fx send`.
 
 **Don't use the variables `s`, `t`, `x`, `o` or `f` in your own code.** The app uses them, and changing `t`, for example, breaks the BPM control. Names that start with `~` are safe, apart from `~x`.

@@ -1,3 +1,5 @@
+# prints the ~mappings.put entries of lib/mappings/lfo_mappings.scd : six rows for each of 6 lfos.
+# the first row of each has no name, and leaves a gap above the lfo's panel
 template="""    ~mappings.put("%s",
 		(
 			group:%s,
@@ -10,22 +12,11 @@ template="""    ~mappings.put("%s",
 			func:nil,
 	));"""
 
-row=0
-col=1
-c=0
-for i in range(1,31):
-
-
-    order=str(i)
-    name="lfo%s%s" % (col,["inst","par","wave","rate","lev"][row])
-    type_="menu" if "inst" in name or "par" in name or "wave" in name else ""
-
-    print (template % (i,col,order,name,type_))
-
-    row+=1
-    if row > 4:
-        row=0
-        col+=1
-
-
-    
+rows=["","par","wave","rate","sync","lev"]
+i=0
+for col in range(1,7):
+    for row in rows:
+        i+=1
+        name="lfo%s%s" % (col,row) if row else ""
+        type_="menu" if row in ("par","wave","sync") else ""
+        print (template % (i,col,i,name,type_))

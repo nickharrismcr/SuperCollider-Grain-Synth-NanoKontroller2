@@ -219,14 +219,18 @@
 
 	}).add;
 
-	SynthDef(\lfo, {|out,rate=1,level=1,select=0|
+	SynthDef(\lfo, {|out,rate=1,level=1,select=0,t_reset=0|
 		
-		var sin,rampup,rampdn,rand,snh,sel,swing,peak,from;
-		sin=SinOsc.kr(freq:rate)*level;
-		rampup=VarSaw.kr(freq:rate,iphase:0,width:1)*level;
-		rampdn=VarSaw.kr(freq:rate,iphase:0,width:0)*level;
-		// rand swings like the sine, twice a cycle, but each swing goes to a random peak on the other side of the centre
-		swing=Impulse.kr(rate*2);
+		var phase,sin,rampup,rampdn,rand,snh,sel,swing,half,peak,from;
+		// every shape follows one phase, 0 to 1 a cycle. t_reset starts a cycle, so a synced lfo keeps in step with the sequencer clock
+		phase=Phasor.kr(t_reset,rate*ControlDur.ir,0,1);
+		sin=sin(phase*2pi)*level;
+		rampup=((phase*2)-1)*level;
+		rampdn=(1-(phase*2))*level;
+		// rand swings like the sine, twice a cycle, but each swing goes to a random peak on the other side of the centre.
+		// a swing starts as the phase passes the start or the middle of the cycle, and once when the synth starts
+		half=(phase*2).wrap(0,1);
+		swing=(HPZ1.kr(half) < 0)+Impulse.kr(0);
 		peak=Demand.kr(swing,0,Dseq([ 1,-1 ],inf)*Dwhite(0.4,1));
 		from=Latch.kr(Delay1.kr(peak),swing);
 		rand=(from+((peak-from)*(1-cos(pi*Sweep.kr(swing,rate*2).clip(0,1)))/2))*level;

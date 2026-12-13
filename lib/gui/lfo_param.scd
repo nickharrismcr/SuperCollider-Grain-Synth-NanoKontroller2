@@ -24,7 +24,7 @@
 		l_type=l_controller[\type]; //can be nil
 
 		if ((l_counter == 0 ), {
-			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,120,250)).background_(gui.darkorange);
+			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,120,260)).background_(gui.darkorange);
 			l_panel.decorator=FlowLayout(l_panel.bounds);
 		});
 		if (( l_name != nil && l_name != "" ), {
@@ -32,7 +32,8 @@
 			l_help=case
 			{ l_name.contains("par") } { "The parameter this LFO changes.\nChoose the blank entry for none" }
 			{ l_name.contains("wave") } { "Shape of the LFO.\nrand = smooth swings to random peaks, snh = stepped random.\nBoth change twice per cycle" }
-			{ l_name.contains("rate") } { "Speed of the LFO, from one cycle every 100 seconds up to 10 cycles a second.\nEach step up speeds it up by the same proportion" }
+			{ l_name.contains("rate") } { "Speed of the LFO, from one cycle every 100 seconds up to 10 cycles a second.\nEach step up speeds it up by the same proportion.\nNot used while the LFO is synced" }
+			{ l_name.contains("sync") } { "Lock the LFO to the BPM: one cycle lasts this long, in bars of 4 beats.\nt = triplet, a dot means dotted. Cycles start in step with the sequencers.\noff = use the rate" }
 			{ l_name.contains("lev") } { "How far the LFO moves the parameter.\n0 = no effect, 127 = about half its range either way" };
 
 			l_text=StaticText.new(l_panel,110@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
@@ -56,6 +57,9 @@
 				} 
 				{ l_name.contains("wave") } {
 					l_items=[ "sine","ramp up","ramp down","rand","snh"];
+				}
+				{ l_name.contains("sync") } {
+					l_items=gui.multi.proto.lfo_sync_lengths.collect { |l| l[0] };
 				};
 				l_menu=gui.m_menu_proto().copy;
 				l_menu.addit(l_panel,Rect(0,0,88,20),l_name,l_items,\lfo_change);
@@ -78,7 +82,8 @@
 		});
 		
 		l_counter = l_counter + 1;
-		if ((l_counter == 5 ), { l_counter = 0; } );
+		// six mappings to each lfo: a blank, then par, wave, rate, sync and lev
+		if ((l_counter == 6 ), { l_counter = 0; } );
 
 	});
 	gui.lfopanel.visible_(false);

@@ -804,6 +804,12 @@ m_toggle_sequence: {
 	Log(\multi).debug("Sequence running %".format(self.inst_seq));
 },
 //------------------------------------------------------------------------------------------------------------------------
+// the BPM changed: tell the instruments' synced lfos
+m_tempo_changed: {
+	| self |
+	self.list !? { self.list.do { | inst | inst.modulator.m_tempo_changed(); }; };
+},
+//------------------------------------------------------------------------------------------------------------------------
 m_set_seq_step_time: {
 	| self,val |
 	Log(\multi).debug("Sequence step time = %".format(val));

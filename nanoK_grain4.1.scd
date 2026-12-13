@@ -472,6 +472,7 @@ f_set_sequence_bpm = {
 	Log(\main).debug("Set bpm %",bpm);
 	g_multi.bpm=bpm;
 	t.tempo_(32.0*(bpm/60.0));
+	g_multi.m_tempo_changed();
 };
 //---------------------------------------------------------------------------------------------------------------------------------------------
 // add the first instrument. if its sample can't be opened, ask for another, which becomes the default

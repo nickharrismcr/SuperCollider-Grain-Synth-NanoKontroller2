@@ -64,6 +64,11 @@ sync_periods:[
 	[ "1", 128 ], [ "1.", 192 ], [ "2", 256 ], [ "2.", 384 ], [ "3", 384 ], [ "4", 512 ], [ "4.", 768 ], [ "5", 640 ], [ "6", 768 ]
 ],
 sync:"off",
+// lfo sync lengths, one cycle each, named and measured as sync_periods. t is a triplet. see the modulator's m_set_sync
+lfo_sync_lengths:[
+	[ "off", nil ], [ "1/16", 8 ], [ "1/8t", 32/3 ], [ "1/8", 16 ], [ "1/8.", 24 ], [ "1/4t", 64/3 ], [ "1/4", 32 ], [ "1/4.", 48 ],
+	[ "1/2", 64 ], [ "1/2.", 96 ], [ "1", 128 ], [ "2", 256 ], [ "4", 512 ], [ "8", 1024 ], [ "16", 2048 ]
+],
 // bumped to stop the scheduled syncs of an earlier period
 sync_gen:0,
 m_init: {
