@@ -56,3 +56,9 @@ default_sample.txt
 
 # folder the New Sample dialog last opened a file from
 last_sample_dir.txt
+
+# folder of the patch last saved or loaded
+last_patch_dir.txt
+
+# log file, when g_log_to_file is true
+debug.txt

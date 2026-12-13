@@ -129,7 +129,7 @@ To see the names of your audio devices, run `ServerOptions.devices`.
 In `nanoK_grain4.1.scd`:
 
 1. **Remove the line `Event.strict = true;`**, or put `//` in front of it. A standard SuperCollider doesn't understand it and stops there with `Message 'strict_' not understood`. (It makes mistyped method names give an error, and needs a [change to SuperCollider itself](#strict-mode).)
-2. **Set your VST folder** in the line that starts `VSTPlugin.search`.
+2. **Set your VST folder** in `g_vst_folder`, if your plugins aren't in the standard VST folders. If it isn't there, the app says so and searches only the standard folders.
 
 There is no need to set a sample: if the default one isn't there, the app asks for one and remembers it.
 
@@ -273,11 +273,84 @@ The waveform shows the selected instrument's sample, the part of it being used, 
 | **Mixer** | Level, low pass filter, pan and effect sends for every instrument. Click a level's name to mute, Ctrl + click to solo. The button beside each send's name switches it between `post` (after the level, so turning the level down turns the send down too; the default) and `pre` (before the level, so the level doesn't change it: turn the level right down to hear only the effect). Muting or soloing silences a send either way. Patches save the switches |
 | **Reverb** | The shared reverb, and the volume of the Play button's file |
 | **Echo** | The shared echo. With feedback above about 64, the echoes build up instead of dying away |
-| **LFOs** | The selected instrument's 6 LFOs. For each, choose a parameter, a wave, a width, a polarity, a rate, a sync, a phase, a retrigger and a level. The waves are sine, ramp up, ramp down, tri, square, rand and snh. **width** is where in the cycle `tri` peaks (0 is a falling ramp, 64 a triangle, 127 a rising ramp) and how much of the cycle `square` stays high. **pol** is `bi` to swing both ways about the parameter's value, `up` to move only above it or `down` only below it. **retrig** restarts the LFO on each sequencer step that has a scene: `step` keeps it cycling, and `1 shot` runs one cycle and holds its end, like an envelope (try `ramp down` with `up` for a decay on each step). **sync** locks the LFO to the BPM instead of its rate: one cycle lasts the length chosen, in bars of 4 beats (`1/4` is one beat, `1` a bar, up to `16` bars; `t` is a triplet and a dot means dotted), and every cycle starts in step with the sequencers. `off` uses the rate again. **phase** is where in its cycle the LFO starts, in 128ths of a cycle (32 is a quarter, 64 half way), so LFOs on the same sync or retrigger can run out of step: two synced sines with phases 0 and 32 make a quadrature pair. A new instrument's LFOs start with no parameter, a sine, width 64, polarity bi, rate 64 (about one cycle every 3 seconds), sync off, phase 0, retrigger off and level 0; one added by clicking the next empty instrument button (or SET) copies the selected instrument's LFOs, and **Paste** brings the copied ones. `rand` swings smoothly like the sine, but each swing goes to a random peak on the other side; `snh` jumps to a random value. Both change twice per cycle, as often as the sine changes direction. The `mix ...` parameters near the end of the list are the instrument's mixer settings: level, pan, LPF and the three sends. The mixer sliders don't move with the LFO. Last come `lfo1 rate` to `lfo6 level`, which let one LFO move another's rate or level (or its own) as it would move a parameter: 63 steps of the setting either way at full level. A moved rate also speeds up or slows down a synced LFO. The thin strip under each LFO's level shows its output now: zero in the middle, full level at the ends |
+| **LFOs** | The selected instrument's 6 LFOs: see [LFOs](#lfos) |
 | **VST FX** | **Browse** chooses a VST effect, **GUI** opens its window |
 | **Code** | [Live coding](#live-coding) |
 
 To hear a shared effect, turn up an instrument's send to it on the Mixer tab.
+
+### LFOs
+
+Each instrument has 6 LFOs. An LFO moves one parameter up and down around the value you've set.
+
+**To start one:** choose a parameter in **par**, then turn up **lev**. The other settings start at usable values.
+
+The thin strip under each level shows what the LFO is doing now: zero in the middle, full level at the ends. Click a number to step it down, right click to step it up. To set LFOs from live code, see [Events](#events).
+
+#### LFO settings
+
+| Setting | Range | Does |
+|---|---|---|
+| **par** | A parameter | What the LFO moves. See [What an LFO can move](#what-an-lfo-can-move) |
+| **wave** | `sine`, `ramp up`, `ramp down`, `tri`, `square`, `rand`, `snh` | The shape. See [Waves](#waves) |
+| **width** | 0–127 | Changes the shape of `tri` and `square` only |
+| **pol** | `bi`, `up`, `down` | `bi` swings both ways around the parameter's value. `up` moves it only above, `down` only below |
+| **rate** | 0–127 | Speed, from one cycle every 100 seconds up to 10 cycles a second. 64 is about one cycle every 3 seconds. Not used while **sync** is on |
+| **sync** | `off`, `1/16` to `16` | Ties one cycle to a length at the BPM. See [Sync and phase](#sync-and-phase) |
+| **phase** | 0–127 | Where in its cycle the LFO starts. See [Sync and phase](#sync-and-phase) |
+| **retrig** | `off`, `step`, `1 shot` | Restarts the LFO from the step sequencer. See [Retrigger](#retrigger) |
+| **lev** | 0–127 | How far it moves the parameter. At 127, up to 63 steps either way |
+
+#### Waves
+
+| Wave | Shape |
+|---|---|
+| `sine` | A smooth swing |
+| `ramp up`, `ramp down` | Rises or falls steadily, then jumps back |
+| `tri` | Rises, then falls. **width** sets where it peaks: 0 is a falling ramp, 64 a triangle, 127 a rising ramp |
+| `square` | Jumps between high and low. **width** sets how much of each cycle it stays high |
+| `rand` | Swings smoothly like `sine`, but each swing goes to a random point. It changes direction twice per cycle |
+| `snh` | Sample and hold: jumps to a random value twice per cycle |
+
+#### Sync and phase
+
+**sync** sets the length of one cycle at the BPM, measured in bars of 4 beats:
+- `1/4` is one beat, `1` is a bar, and the longest is `16` bars.
+- A `t` means a triplet, and a dot means dotted.
+- Every cycle starts in step with the sequencers.
+- `off` goes back to using **rate**.
+
+**phase** shifts where the LFO starts, in 128ths of a cycle: 32 is a quarter of the way through, 64 halfway. Use it to put LFOs with the same sync or retrigger out of step. For example, two synced sines with phases 0 and 32 make a quadrature pair, each a quarter cycle behind the other.
+
+#### Retrigger
+
+**retrig** restarts the LFO on each sequencer step that has a scene:
+- `step` restarts it and keeps it cycling.
+- `1 shot` runs one cycle, then holds at its end, like an envelope. For a decay on each step, try `ramp down` with **pol** `up`.
+
+#### What an LFO can move
+
+The **par** list has, in order:
+1. **The instrument's parameters**, all except scan sync.
+2. **`mix ...`**, the instrument's mixer settings: level, pan, LPF and the three sends. The mixer's sliders don't move with the LFO.
+3. **`lfo1 rate` to `lfo6 level`**, which let one LFO move another LFO's rate or level, or its own. At full level, it moves the setting by up to 63 steps either way. Moving the rate also speeds up or slows down a synced LFO.
+
+#### Starting values
+
+A new instrument's LFOs don't move anything until you choose a **par** and turn up **lev**. They start with:
+- **par:** none
+- **wave:** `sine`
+- **width:** 64
+- **pol:** `bi`
+- **rate:** 64
+- **sync:** `off`
+- **phase:** 0
+- **retrig:** `off`
+- **lev:** 0
+
+Some instruments start with LFOs already set:
+- An instrument added with the next empty instrument button, or SET, copies the selected instrument's LFOs.
+- **Paste** brings in the copied instrument's LFOs.
 
 ### Step sequencer
 
@@ -302,7 +375,7 @@ Each instrument has its own, shown on the right. It plays the instrument's scene
 |---|---|
 | **Play** | Plays a stereo sound file along with the instruments |
 | **Random** | Randomizes the selected instrument's sound |
-| **Save**, **Load** | [Patches](#patches) |
+| **Save**, **Load**, **Quick Save** | [Patches](#patches) |
 | **New Sample** | Loads another sample into the selected instrument, and resets its sound. Mono or stereo |
 | **Record** | Records the output, usually to `Documents\SuperCollider\Recordings` |
 | **Reset** | Removes all the instruments and starts again with the default sample |
@@ -344,6 +417,8 @@ Good ones to start with:
 ## Patches
 
 **Save** stores all the instruments with their samples, scenes, sequences, LFOs and mixer settings, plus the shared effects, the tempo, the scale and the VST effect. It doesn't store the Code tab.
+
+**Quick Save** saves over the patch you last saved or loaded, without asking, and shows Saved for a moment. Its tooltip names the file. After a Reset, or before any save or load, it asks for a file like Save. The Save and Load dialogs open in the folder of the last patch, remembered between runs in `last_patch_dir.txt`.
 
 - **The sample itself isn't saved, only its location.** Keep samples where they are.
 - **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together, and load the patch file, not the `.vst` one. The VST opens once the samples have loaded, which takes a few seconds with long samples: the post window says `Loaded VST` when it's ready.
@@ -448,9 +523,8 @@ These are near the top of `nanoK_grain4.1.scd`:
 | `g_default_soundfile` | Sample to start with. If you choose another when asked, that is saved in `default_sample.txt` and used instead. Delete that file to go back |
 | `g_scale` | Scale to start with, by name, such as `"major"`. The names and their notes are in `scales` in `lib/multi.scd`, where you can add your own |
 | `g_log_level` | How much to log: `\error`, `\warning`, `\info` or `\debug` |
-| `g_log_to_file`, `g_log_file` | Log to a file instead of the post window, and where it is |
-
-The VST folder is further down, in the line that starts `VSTPlugin.search`.
+| `g_log_to_file`, `g_log_file` | Log to a file instead of the post window, and where it is: `debug.txt` next to the main script |
+| `g_vst_folder` | A folder of VST plugins to search as well as the standard VST folders. If it's missing, the post window says so |
 
 ### Strict mode
 

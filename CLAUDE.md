@@ -22,7 +22,7 @@ Not vendored — installed in `%LOCALAPPDATA%\SuperCollider\`:
 - Quarks: `Log` (all logging), `Feedback` (`Fb` in `\dubecho`), plus ddwCommon/ddwPrototype/crucial-library etc.
 - sc3-plugins UGens: `TGrains2`, `JPverb`, `Greyhole`, `DiodeRingMod`.
 
-Hard-coded paths in `nanoK_grain4.1.scd`: default sample `D:/samples/saw.wav` (must be stereo-loadable), log file path, VST folder.
+Paths set at the top of `nanoK_grain4.1.scd`: default sample `g_default_soundfile` (if it won't open, the app asks for one and saves the choice in `default_sample.txt`), `g_vst_folder` (searched as well as the standard VST folders; a warning if missing). The log file is `debug.txt` next to the main script. `last_sample_dir.txt` and `last_patch_dir.txt` remember dialog folders between runs; all of these are gitignored.
 
 ## Architecture
 

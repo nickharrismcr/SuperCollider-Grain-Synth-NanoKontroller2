@@ -2,6 +2,7 @@
     |gui|
 
     var l_randomize_button, l_load_patch_button, l_save_patch_button;
+	var l_quick_save_button, l_quick_save_tip, l_save_dialog;
 	var l_record_button, l_load_file_button, l_reset_button, l_copy_button, l_paste_button, l_copy_tip;
 	var l_play_from_disk_button;
 	var l_bpm,l_bpm_label,l_ramp_time,l_ramp_time_label,l_scale_label;
@@ -44,8 +45,8 @@
 	l_save_patch_button.states_([[ "Save", Color.green, Color.black ]]);
 	l_save_patch_button.font = Font("Monaco",10);
 	l_save_patch_button.toolTip_("Save everything except the Code tab to a patch file:\ninstruments, scenes, sequences, mixer, effects and LFOs");
-	l_save_patch_button.action={
-		|view|
+	// opens in the folder of the patch last saved or loaded
+	l_save_dialog={
 		FileDialog.new({ |paths|
 			gui.multi.m_save_patch(paths[0]);
 		},
@@ -53,8 +54,44 @@
 		0,
 		1,
 		false,
-		"C:\Users\nick\Documents\SC"
+		gui.multi.m_patch_dir()
 		);
+	};
+	l_save_patch_button.action={
+		|view|
+		l_save_dialog.();
+	};
+
+	// saves over the patch last saved or loaded without asking. shows Saved for a moment
+	l_quick_save_button=Button.new(gui.win,Rect(930,760,70,20));
+	l_quick_save_button.states_([[ "Quick Save", Color.green, Color.black ], [ "Saved", Color.black, Color.green ]]);
+	l_quick_save_button.font = Font("Monaco",10);
+	l_quick_save_tip={
+		|path|
+		if ( path == nil ) {
+			"Save over the patch last saved or loaded, without asking.\nNone yet, so this asks for a file like Save"
+		} {
+			"Save over %\nwithout asking".format(path)
+		};
+	};
+	l_quick_save_button.toolTip_(l_quick_save_tip.(gui.multi.patch_path));
+	MyNotificationCenter.register(\multi,\patch_path,l_quick_save_button,{
+		|path|
+		{ if ( l_quick_save_button.isClosed.not ) { l_quick_save_button.toolTip_(l_quick_save_tip.(path)); }; }.defer;
+	});
+	l_quick_save_button.action={
+		|view|
+		var path=gui.multi.patch_path;
+		// clicking moves the button to its Saved state: only show that once it has saved
+		view.value_(0);
+		if ( path == nil ) {
+			l_save_dialog.();
+		} {
+			if ( gui.multi.m_save_patch(path) ) {
+				view.value_(1);
+				AppClock.sched(0.6,{ if ( view.isClosed.not ) { view.value_(0); }; nil });
+			};
+		};
 	};
 
 
@@ -72,7 +109,7 @@
 		0,
 		0,
 		false,
-		"C:\Users\nick\Documents\SC"
+		gui.multi.m_patch_dir()
 		);
 	};
 

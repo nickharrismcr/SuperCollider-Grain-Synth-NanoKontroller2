@@ -27,7 +27,7 @@ var f_make_instrument,f_make_multi, f_make_gui;
 var f_toggle_sequence_scenes, f_set_sequence_bpm, f_load_first_instrument;
 var g_saved_soundfile;
 var g_instrument,g_recording,g_default_soundfile;
-var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file;
+var g_multi,g_gui,g_scale,g_logs,g_log_level,g_log_to_file,g_log_file,g_vst_folder;
 
 
 //-------------------------------------------------------------------------------------------------------------------------
@@ -39,7 +39,10 @@ g_scale = "i-iv-v";
 g_logs = [ \main, \gui, \multi, \instrument, \midi, \modulator, \notification, \api ];
 g_log_level = \info;
 g_log_to_file = false;
-g_log_file = "C:/Users/User/Documents/SuperCollider/SC/nanok_grain4.1/SuperCollider-Grain-Synth-NanoKontroller2/debug.txt";
+// next to this script
+g_log_file = thisProcess.nowExecutingPath.dirname ++ "/debug.txt";
+// VST plugins are searched for here as well as in the standard VST folders
+g_vst_folder = "C:/Program Files/Native Instruments/VSTPlugins 64 bit";
 
 //-------------------------------------------------------------------------------------------------------------------------
 // return a function or event defined in an external file : crude import functionality!
@@ -538,7 +541,12 @@ MIDIClient.init;
 Log(\main).info("MIDI sources found: %",MIDIClient.sources.size);
 MIDIIn.connectAll;
 MIDIFunc.cc(f_midi_handler);
-VSTPlugin.search(s,"C:/Program Files/Native Instruments/VSTPlugins 64 bit");
+if ( File.exists(g_vst_folder) ) {
+	VSTPlugin.search(s,g_vst_folder);
+} {
+	Log(\main).warning("VST folder % not found, searching only the standard VST folders. Set g_vst_folder",g_vst_folder);
+	VSTPlugin.search(s);
+};
 if ( s.serverRunning.not ) { Log(\main).warning("Server is not running, boot it and evaluate again"); };
 
 g_recording = false;

@@ -58,6 +58,8 @@ scale_ratios:nil,
 ratio_buf:nil,
 // a copied instrument's patch lines, split into fields, or nil. see m_copy_instrument
 clipboard:nil,
+// the patch last saved or loaded, which Quick Save saves over. nil after a reset
+patch_path:nil,
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
@@ -83,6 +85,8 @@ m_init: {
 	self.lfo_mappings=lfo_mappings;
 	if ((self.proto==nil), { self.proto=proto; });
 	self.inst_count=0;
+	// a reset or a load starts from nothing. a load sets it again once it has finished
+	self.m_set_patch_path(nil);
 	if ((self.fx_params==nil), { self.fx_params=Dictionary.new(); });
 	if ((self.fx2_params==nil), { self.fx2_params=Dictionary.new(); });
 
@@ -510,33 +514,66 @@ m_save_patch: {
 	var patchfile,params;
 
 	patchfile=File(filename,"w");
-	if ( patchfile.isOpen.not ) { Log(\multi).error("Could not open % to save patch",filename); };
+	if ( patchfile.isOpen.not ) {
+		Log(\multi).error("Could not open % to save patch",filename);
+		self.mygui.m_alert("Save patch","Could not save to\n%".format(filename));
+		false
+	} {
 
-	// inactive instruments can have been changed by live code
-	self.list.do { | inst | inst.m_store_parameters(); };
+		// inactive instruments can have been changed by live code
+		self.list.do { | inst | inst.m_store_parameters(); };
 
-	patchfile.write("#,version,2\n");
-	patchfile.write("#,bpm,%\n".format(self.bpm));
-	patchfile.write("#,mute_ramp_time,%\n".format(self.mute_ramp_time));
-	patchfile.write("#,seq_step_time,%\n".format(self.inst_seq_step_time));
-	patchfile.write("#,scale,%\n".format(self.scale));
-	patchfile.write("#,soloed,%\n".format(self.soloed));
-	patchfile.write("#,active,%\n".format(self.active));
-	self.fx_params.keysValuesDo { | name,val | patchfile.write("&,fx,%,%\n".format(name,val)); };
-	self.fx2_params.keysValuesDo { | name,val | patchfile.write("&,fx2,%,%\n".format(name,val)); };
-	if ( (self.vst_controller != nil) and: { self.vst_controller.isOpen } ) {
-		patchfile.write("#,vst,%\n".format(self.vst_controller.info.key));
-		self.vst_controller.writeProgram(filename++".vst",{
-			| vst,ok |
-			if ( ok.not ) { Log(\multi).error("Could not save VST settings to %",filename++".vst"); };
-		});
+		patchfile.write("#,version,2\n");
+		patchfile.write("#,bpm,%\n".format(self.bpm));
+		patchfile.write("#,mute_ramp_time,%\n".format(self.mute_ramp_time));
+		patchfile.write("#,seq_step_time,%\n".format(self.inst_seq_step_time));
+		patchfile.write("#,scale,%\n".format(self.scale));
+		patchfile.write("#,soloed,%\n".format(self.soloed));
+		patchfile.write("#,active,%\n".format(self.active));
+		self.fx_params.keysValuesDo { | name,val | patchfile.write("&,fx,%,%\n".format(name,val)); };
+		self.fx2_params.keysValuesDo { | name,val | patchfile.write("&,fx2,%,%\n".format(name,val)); };
+		if ( (self.vst_controller != nil) and: { self.vst_controller.isOpen } ) {
+			patchfile.write("#,vst,%\n".format(self.vst_controller.info.key));
+			self.vst_controller.writeProgram(filename++".vst",{
+				| vst,ok |
+				if ( ok.not ) { Log(\multi).error("Could not save VST settings to %",filename++".vst"); };
+			});
+		};
+		self.list.do {
+			| inst,inst_index |
+			self.m_instrument_lines(inst,inst_index).do { | line | patchfile.write(line++"\n"); };
+		};
+		patchfile.close;
+		Log(\multi).info("Saved patch % (% instrument(s))",filename,self.list.size);
+		self.m_set_patch_path(filename);
+		true
 	};
-	self.list.do {
-		| inst,inst_index |
-		self.m_instrument_lines(inst,inst_index).do { | line | patchfile.write(line++"\n"); };
+},
+//------------------------------------------------------------------------------------------------------------------------
+// remember the patch last saved or loaded, for Quick Save, and its folder for the Save and Load dialogs, on later runs too
+m_set_patch_path: {
+
+	| self,path |
+
+	self.patch_path=path;
+	if ( path != nil ) {
+		File.use(Library.at(\path) ++ "/last_patch_dir.txt","w",{ |file| file.putString(path.dirname); });
 	};
-	patchfile.close;
-	Log(\multi).info("Saved patch % (% instrument(s))",filename,self.list.size);
+	MyNotificationCenter.notify(\multi,\patch_path,[ path ]);
+},
+//------------------------------------------------------------------------------------------------------------------------
+// the folder the Save and Load dialogs open in : the last patch's, or else Documents
+m_patch_dir: {
+
+	| self |
+	var file=Library.at(\path) ++ "/last_patch_dir.txt", dir;
+
+	if ( File.exists(file) ) { dir=File.readAllString(file).stripWhiteSpace; };
+	if ( (dir == nil) or: { File.exists(dir).not } ) {
+		dir=Platform.userHomeDir ++ "/Documents";
+		if ( File.exists(dir).not ) { dir=Library.at(\path); };
+	};
+	dir
 },
 //------------------------------------------------------------------------------------------------------------------------
 // one instrument's patch lines ( * + @ = : ? ! $ ~ ), as strings without line ends. used by save and copy
@@ -756,6 +793,7 @@ m_load_patch: {
 			self.mygui.m_update_settings();
 		};
 		Log(\multi).info("Loaded patch % (% instrument(s))",path,self.inst_count);
+		self.m_set_patch_path(path);
 	};
 },
 //------------------------------------------------------------------------------------------------------------------------
