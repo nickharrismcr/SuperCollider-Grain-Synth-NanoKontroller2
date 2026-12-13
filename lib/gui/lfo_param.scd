@@ -25,7 +25,7 @@
 
 		// a panel for each lfo, a row for each setting: its name, its value and its control
 		if ((l_counter == 0 ), {
-			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,156,236)).background_(gui.darkorange);
+			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,156,260)).background_(gui.darkorange);
 			l_panel.decorator=FlowLayout(l_panel.bounds);
 			l_text=StaticText.new(l_panel,148@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 			l_text.font = Font("Monaco",10);
@@ -41,6 +41,7 @@
 				"pol", { "Polarity. bi = swings both ways about the parameter's value,\nup = only above it, down = only below it" },
 				"rate", { "Speed of the LFO, from one cycle every 100 seconds up to 10 cycles a second.\nEach step up speeds it up by the same proportion.\nNot used while the LFO is synced" },
 				"sync", { "Lock the LFO to the BPM: one cycle lasts this long, in bars of 4 beats.\nt = triplet, a dot means dotted. Cycles start in step with the sequencers.\noff = use the rate" },
+				"phase", { "Where in its cycle the LFO starts, in 128ths: 32 = a quarter, 64 = half way.\nGives LFOs on the same sync or retrigger different starting points" },
 				"retrig", { "Restart the LFO on each sequencer step that has a scene.\nstep = restart and keep cycling.\n1 shot = run one cycle and hold its end, like an envelope:\ntry ramp down with polarity up" },
 				"lev", { "How far the LFO moves the parameter.\n0 = no effect, 127 = about half its range either way" }
 			);
@@ -54,7 +55,7 @@
 			l_text.string_("%".format(l_controller[\init]));
 			l_text.toolTip_(l_help);
 			l_text.font = Font("Monaco",10);
-			// the numbers of the bars ( width, rate and level ) step: from the value shown, sent as the bar does
+			// the numbers of the bars ( width, rate, phase and level ) step: from the value shown, sent as the bar does
 			if ( l_type != "menu" ) {
 				l_text.toolTip_(l_help ++ "\nClick: step down\nRight click: step up");
 				l_text.mouseDownAction={
@@ -102,8 +103,8 @@
 		});
 		
 		l_counter = l_counter + 1;
-		// nine mappings to each lfo: a blank ( the panel's heading ), then par, wave, width, pol, rate, sync, retrig and lev
-		if ((l_counter == 9 ), { l_counter = 0; } );
+		// ten mappings to each lfo: a blank ( the panel's heading ), then par, wave, width, pol, rate, sync, phase, retrig and lev
+		if ((l_counter == 10 ), { l_counter = 0; } );
 
 	});
 	gui.lfopanel.visible_(false);

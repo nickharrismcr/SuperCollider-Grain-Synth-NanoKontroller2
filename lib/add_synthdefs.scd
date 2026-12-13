@@ -235,7 +235,7 @@
 	// oneshot 1 runs one cycle after each t_reset and holds its end, like an envelope.
 	// lfos is the first of the instrument's 8 lfo buses: ratemods and levmods have a 1 for each lfo moving this one's rate
 	// or level, as an lfo moves a parameter, 63 steps of 127 each way at full level
-	SynthDef(\lfo, {|out,lfos=0,rate=1,level=1,select=0,width=0.5,polarity=0,oneshot=0,t_reset=0,
+	SynthDef(\lfo, {|out,lfos=0,rate=1,level=1,select=0,width=0.5,polarity=0,oneshot=0,t_reset=0,phase_offset=0,
 		ratemods=#[0,0,0,0,0,0,0,0],levmods=#[0,0,0,0,0,0,0,0]|
 		
 		var ins,effrate,efflevel,phase,wid,sin,rampup,rampdn,tri,square,rand,snh,sel,swing,half,peak,from;
@@ -244,8 +244,12 @@
 		effrate=rate*(1000**((ins*ratemods).sum*63/127));
 		efflevel=(level+((ins*levmods).sum*63/127)).clip(0,1);
 		// every shape follows one phase, 0 to 1 a cycle. t_reset starts a cycle, so a synced lfo keeps in step with the sequencer
-		// clock, and a retriggered one with the sequencer's steps. a one shot stops just short of the end of the cycle
-		phase=Select.kr(oneshot,[ Phasor.kr(t_reset,effrate*ControlDur.ir,0,1), Sweep.kr(t_reset,effrate).min(0.99999) ]);
+		// clock, and a retriggered one with the sequencer's steps. a one shot stops just short of the end of the cycle.
+		// phase_offset ( 0 to 1 ) is where in the cycle it starts, so lfos on one sync or retrigger can run out of step
+		phase=Select.kr(oneshot,[
+			(Phasor.kr(t_reset,effrate*ControlDur.ir,0,1)+phase_offset).wrap(0,1),
+			(Sweep.kr(t_reset,effrate)+phase_offset).min(0.99999)
+		]);
 		wid=width.clip(0.01,0.99);
 		sin=sin(phase*2pi);
 		rampup=(phase*2)-1;

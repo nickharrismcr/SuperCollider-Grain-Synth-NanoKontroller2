@@ -19,15 +19,15 @@
     settings:nil,
     parent_inst:nil,
     // what every lfo starts with: no parameter, a sine, about one cycle every 3 seconds, not synced, swinging both ways,
-    // not retriggered, no effect. width is for the tri and square: halfway. the synths start like this, and the
-    // instrument shows these until a setting changes
-    defaults:( par:"", wave:"sine", width:64, pol:"bi", rate:64, sync:"off", retrig:"off", lev:0 ),
+    // not retriggered, no effect. width is for the tri and square: halfway. phase: starting at the start of the cycle.
+    // the synths start like this, and the instrument shows these until a setting changes
+    defaults:( par:"", wave:"sine", width:64, pol:"bi", rate:64, sync:"off", phase:0, retrig:"off", lev:0 ),
     // the default for a setting name like "lfo1rate"
     m_default:{
         |self,name|
         self.defaults[self.m_setting(name)];
     },
-    // the kind of setting a name like "lfo1rate" is: \par, \wave, \width, \pol, \rate, \sync, \retrig or \lev
+    // the kind of setting a name like "lfo1rate" is: \par, \wave, \width, \pol, \rate, \sync, \phase, \retrig or \lev
     m_setting:{
         |self,name|
         name.copyRange(4,name.size-1).asSymbol;
@@ -50,6 +50,7 @@
                     \level: self.m_level(self.defaults[\lev]),
                     \width: self.m_width(self.defaults[\width]),
                     \polarity: self.m_polarity_index(self.defaults[\pol]),
+                    \phase_offset: self.m_phase(self.defaults[\phase]),
                     \select: self.m_wave_index(self.defaults[\wave]) ]),
                 target_inst:self.parent_inst.id,
                 target_param:"",
@@ -80,6 +81,7 @@
             \pol, { self.m_set_polarity(which,val); },
             \rate, { self.m_set_rate(which,val); },
             \sync, { self.m_set_sync(which,val); },
+            \phase, { self.lfos[which].lfo_synth.set(\phase_offset,self.m_phase(val)); },
             \retrig, { self.m_set_retrig(which,val); },
             \lev, { self.m_set_level(which,val); },
             { Log(\modulator).warning("Unknown lfo setting [%]",name); }
@@ -89,6 +91,8 @@
     m_rate:{ |self,rate| rate.linexp(0,127,0.01,10) },
     m_level:{ |self,level| level.linlin(0,127,0,1) },
     m_width:{ |self,width| width.linlin(0,127,0,1) },
+    // a 128th of a cycle a step, so 32 is a quarter and 64 a half
+    m_phase:{ |self,phase| phase/128 },
     m_wave_index:{ |self,wave| self.parent_inst.lfo_waves.indexOfEqual(wave.asString) },
     m_polarity_index:{ |self,pol| self.parent_inst.lfo_polarities.indexOfEqual(pol.asString) },
     m_set_polarity:{
