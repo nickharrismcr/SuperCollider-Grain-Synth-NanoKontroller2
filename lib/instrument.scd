@@ -79,6 +79,10 @@ lfo_sync_lengths:[
 	[ "off", nil ], [ "1/16", 8 ], [ "1/8t", 32/3 ], [ "1/8", 16 ], [ "1/8.", 24 ], [ "1/4t", 64/3 ], [ "1/4", 32 ], [ "1/4.", 48 ],
 	[ "1/2", 64 ], [ "1/2.", 96 ], [ "1", 128 ], [ "2", 256 ], [ "4", 512 ], [ "8", 1024 ], [ "16", 2048 ]
 ],
+// the choices for each lfo's wave, polarity and retrigger, in the order the lfo synth's selects use. see the modulator
+lfo_waves:[ "sine", "ramp up", "ramp down", "tri", "square", "rand", "snh" ],
+lfo_polarities:[ "bi", "up", "down" ],
+lfo_retrigs:[ "off", "step", "1 shot" ],
 // bumped to stop the scheduled syncs of an earlier period
 sync_gen:0,
 m_init: {
@@ -762,6 +766,8 @@ m_seq_tick: {
 			if ( ( val != 0 ), {
 				self.m_seq_mute(false);
 				self.m_load_scene(val - 1);
+				// retriggered lfos restart on each step with a scene, even one that's already loaded
+				self.modulator.m_step();
 			},{
 				if ( self.seq_latch.not, {
 					self.m_seq_mute(true);

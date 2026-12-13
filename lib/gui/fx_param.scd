@@ -35,8 +35,15 @@
 
 		l_text=StaticText.new(l_panel,20@20 ).background_(Color.gray(0.5)).stringColor_(Color.black).align_(\center);
 		l_text.string_("%".format(l_controller[\init]));
-		l_text.toolTip_(l_help);
+		l_text.toolTip_(l_help ++ "\nClick: step down\nRight click: step up");
 		l_text.font = Font("Monaco",10);
+		// step from the value shown, which follows every change, and send it as the bar does
+		l_text.mouseDownAction={
+			|   view,x,y,modifiers,buttonNumber,clickCount |
+			var val=view.string.asFloat;
+			val=if ( buttonNumber == 1 ) { val.floor+1 } { val.ceil-1 };
+			MyNotificationCenter.notify(\gui,\fx_change,Array.with(l_name,val.clip(0,127).asInteger));
+		};
 		if ((l_name == nil ), { l_text.visible_(false); });
 
 		if (( l_name != nil ), {

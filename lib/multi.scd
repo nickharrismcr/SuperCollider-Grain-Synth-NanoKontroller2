@@ -621,7 +621,7 @@ m_apply_instrument_line: {
 		"~", {
 			val=line[3];
 			// whole numbers stay whole, so the lfo tab shows 100, not 100.0
-			if ( line[2].contains("rate") || line[2].contains("lev") ) { val=val.asFloat; if ( val == val.round ) { val=val.asInteger }; };
+			if ( line[2].contains("rate") || line[2].contains("lev") || line[2].contains("width") ) { val=val.asFloat; if ( val == val.round ) { val=val.asInteger }; };
 			inst.m_setcontrol_direct(line[2],val);
 		}
 	);

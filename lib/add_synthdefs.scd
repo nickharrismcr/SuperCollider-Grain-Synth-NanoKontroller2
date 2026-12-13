@@ -45,7 +45,13 @@
 			mute_level=1.0,
 			mute_time_up=0.01,
 			mute_time_down=0.01,
-			t_sync=0
+			t_sync=0,
+			// how long these glide to a new value. the modulator shortens them while an lfo moves the parameter, so the lfo's
+			// jumps stay sharp, and its parmod smooths changes to the parameter's own value instead. see the mappings' mod specs
+			trate_lag=0.1,
+			lpf_lag=0.1,
+			hpf_lag=0.1,
+			pos_lag=0.1
 			|
 
 			var mix, clk, durmod,slowclk, l_sig,r_sig,length,frames,spos, scan, linscan, lfoscan,pitch;
@@ -53,7 +59,7 @@
 			var ring, ringmix, amplfo,lpflfo, lpff, lag_mute_level, disto_l,disto_r,outmix, sendonesig,sendtwosig;
 			var scanphase, scanwid, poslag, volphase, volwid;
 
-			tratemod=Lag.kr(trate)+LFNoise2.kr(trate).range(0,grate_jit*6);
+			tratemod=Lag.kr(trate,trate_lag)+LFNoise2.kr(trate).range(0,grate_jit*6);
 			clk = Impulse.kr(tratemod);
 			slowclk = Impulse.kr(5);
 
@@ -67,7 +73,7 @@
 			linscan=Select.kr(scanphase < scanwid,[ (1-scanphase)/(1-scanwid).max(0.0001), scanphase/scanwid.max(0.0001) ]);
 			linscan=(linscan*2-1)*(scanwidth/2);
 			// the position glides between changes, but jumps straight back on a sync
-			poslag=0.1*(1-Trig1.kr(t_sync,ControlDur.ir*2));
+			poslag=pos_lag*(1-Trig1.kr(t_sync,ControlDur.ir*2));
 			pos_lforand=TRand.kr(-0.5,0.5,Dust.kr(pos_lfo_rate));
 			pos_lfosaw=VarSaw.kr(pos_lfo_rate,0,0.5);
 			lfoscan=SelectX.kr(pos_lfo_shape, [ pos_lfosaw, pos_lforand ] )*pos_lfo_level;
@@ -118,9 +124,9 @@
 			mix=Mix.ar([ l_sig, r_sig ])*amplfo;
 			ring=DiodeRingMod.ar(mix,SinOsc.ar(ringmod_freq));
 			ringmix=SelectX.ar(ringmod_lev,[ mix, ring ]);
-			lpff=Clip.kr(2*lpflfo*Lag.kr(lpf,0.1),1,20000);
-			lpfsig=LPF.ar(ringmix,Lag.kr(lpff,0.1));
-			hpfsig=HPF.ar(lpfsig,Lag.kr(hpf));
+			lpff=Clip.kr(2*lpflfo*Lag.kr(lpf,lpf_lag),1,20000);
+			lpfsig=LPF.ar(ringmix,Lag.kr(lpff,lpf_lag));
+			hpfsig=HPF.ar(lpfsig,Lag.kr(hpf,hpf_lag));
 			lag_mute_level=LagUD.kr(mute_level,mute_time_up,mute_time_down);
 
 			outmix=hpfsig*amp*master_amp*lag_mute_level;
@@ -135,15 +141,15 @@
 
 	SynthDef( \rev,
 		{
-			|in,out,room=50,time=5,damp=0.9,tail=0.5|
+			// changes glide over a second. an lfo moving time or damp shortens its lag, as the grain synth's
+			|in,out,room=50,time=5,damp=0.9,tail=0.5,time_lag=1,damp_lag=1|
 			var inp,verb;
 
 			inp=In.ar(in,1)/2;
-			verb=GVerb.ar(inp,room,time,damping:damp,taillevel:tail, earlyreflevel:0.1,drylevel:0);
+			verb=GVerb.ar(inp,Lag.kr(room,1),Lag.kr(time,time_lag),damping:Lag.kr(damp,damp_lag),taillevel:Lag.kr(tail,1), earlyreflevel:0.1,drylevel:0);
 
 			Out.ar(out,verb);
-		}
-		,[0,0,1,1,1,1]).add;
+		}).add;
 
 	SynthDef( \grey,
 		{
@@ -192,19 +198,20 @@
 			var db=VarLag.kr(level.max(0).ampdb.max(-60),muteramp);
 			db.dbamp*(db > -59.9);
 		};
-		// the *mod inputs are lfo offsets, mapped to the buses of the modulator's parmod synths. they skip the mute ramp.
+		// the *mod inputs are lfo offsets, mapped to the buses of the modulator's parmod synths. they skip the mute ramp,
+		// and are lagged only enough to take the click out of an lfo's jumps.
 		// volmod is the mixer level's, mvolmod the master vol parameter's. modgate is 0 when muted, and ramps like
 		// the levels so the offsets fade out with them
 		rampgate=fade.(modgate);
-		rampvol=(fade.(vol)+(Lag.kr(volmod+mvolmod,0.05)*rampgate)).max(0);
-		rampaux=(fade.(auxlev)+(Lag.kr(auxmod,0.05)*rampgate)).max(0);
-		rampaux2=(fade.(aux2lev)+(Lag.kr(aux2mod,0.05)*rampgate)).max(0);
-		rampaux3=(fade.(aux3lev)+(Lag.kr(aux3mod,0.05)*rampgate)).max(0);
+		rampvol=(fade.(vol)+(Lag.kr(volmod+mvolmod,0.005)*rampgate)).max(0);
+		rampaux=(fade.(auxlev)+(Lag.kr(auxmod,0.005)*rampgate)).max(0);
+		rampaux2=(fade.(aux2lev)+(Lag.kr(aux2mod,0.005)*rampgate)).max(0);
+		rampaux3=(fade.(aux3lev)+(Lag.kr(aux3mod,0.005)*rampgate)).max(0);
 		nl=Compander.ar(inp[0],inp[0],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
 		nr=Compander.ar(inp[1],inp[1],thresh:0.7,slopeBelow:1,slopeAbove:0.1,clampTime:0.01,relaxTime:0.1);
-		// lagged so mixer changes don't click
-		bal=Balance2.ar(nl,nr,Lag.kr((pan+panmod).clip(-1,1),0.05));
-		lpf=LPF.ar(bal,Lag.kr((lpfreq+lpfmod).clip(10,20000),0.05));
+		// mixer changes glide so they don't click. the lfo offsets are lagged only enough to take the click out of their jumps
+		bal=Balance2.ar(nl,nr,(Lag.kr(pan,0.05)+Lag.kr(panmod,0.005)).clip(-1,1));
+		lpf=LPF.ar(bal,(Lag.kr(lpfreq,0.05)+Lag.kr(lpfmod,0.005)).clip(10,20000));
 		post=lpf*rampvol;
 		// meter what goes to the mix, after pan, lpf, level and mute : the louder channel
 		metersig=max(post[0].abs,post[1].abs);
@@ -223,35 +230,52 @@
 
 	}).add;
 
-	SynthDef(\lfo, {|out,rate=1,level=1,select=0,t_reset=0|
+	// one lfo. select is the wave, in the order of the instrument's lfo_waves. width ( 0-1 ) is where the tri peaks and
+	// how long the square stays high. polarity 0 swings both ways, 1 only up from zero, 2 only down.
+	// oneshot 1 runs one cycle after each t_reset and holds its end, like an envelope.
+	// lfos is the first of the instrument's 8 lfo buses: ratemods and levmods have a 1 for each lfo moving this one's rate
+	// or level, as an lfo moves a parameter, 63 steps of 127 each way at full level
+	SynthDef(\lfo, {|out,lfos=0,rate=1,level=1,select=0,width=0.5,polarity=0,oneshot=0,t_reset=0,
+		ratemods=#[0,0,0,0,0,0,0,0],levmods=#[0,0,0,0,0,0,0,0]|
 		
-		var phase,sin,rampup,rampdn,rand,snh,sel,swing,half,peak,from;
-		// every shape follows one phase, 0 to 1 a cycle. t_reset starts a cycle, so a synced lfo keeps in step with the sequencer clock
-		phase=Phasor.kr(t_reset,rate*ControlDur.ir,0,1);
-		sin=sin(phase*2pi)*level;
-		rampup=((phase*2)-1)*level;
-		rampdn=(1-(phase*2))*level;
+		var ins,effrate,efflevel,phase,wid,sin,rampup,rampdn,tri,square,rand,snh,sel,swing,half,peak,from;
+		ins=In.kr(lfos,8);
+		// the rate setting's curve spans 3 decades over 127 steps, so the rate is multiplied: this also moves a synced lfo
+		effrate=rate*(1000**((ins*ratemods).sum*63/127));
+		efflevel=(level+((ins*levmods).sum*63/127)).clip(0,1);
+		// every shape follows one phase, 0 to 1 a cycle. t_reset starts a cycle, so a synced lfo keeps in step with the sequencer
+		// clock, and a retriggered one with the sequencer's steps. a one shot stops just short of the end of the cycle
+		phase=Select.kr(oneshot,[ Phasor.kr(t_reset,effrate*ControlDur.ir,0,1), Sweep.kr(t_reset,effrate).min(0.99999) ]);
+		wid=width.clip(0.01,0.99);
+		sin=sin(phase*2pi);
+		rampup=(phase*2)-1;
+		rampdn=1-(phase*2);
+		tri=(Select.kr(phase < wid,[ (1-phase)/(1-wid), phase/wid ])*2)-1;
+		square=((phase < wid)*2)-1;
 		// rand swings like the sine, twice a cycle, but each swing goes to a random peak on the other side of the centre.
 		// a swing starts as the phase passes the start or the middle of the cycle, and once when the synth starts
 		half=(phase*2).wrap(0,1);
 		swing=(HPZ1.kr(half) < 0)+Impulse.kr(0);
 		peak=Demand.kr(swing,0,Dseq([ 1,-1 ],inf)*Dwhite(0.4,1));
 		from=Latch.kr(Delay1.kr(peak),swing);
-		rand=(from+((peak-from)*(1-cos(pi*Sweep.kr(swing,rate*2).clip(0,1)))/2))*level;
+		rand=from+((peak-from)*(1-cos(pi*Sweep.kr(swing,effrate*2).clip(0,1)))/2);
 		// snh steps to a random value twice a cycle
-		snh=Latch.kr(WhiteNoise.kr,swing)*level;
-		// a short lag takes the click out of the ramps' jumps. the sine and rand are smooth already, and a longer lag
-		// would shrink fast lfos ( 0.1 s took a quarter off a 10 Hz sine ). the snh keeps its steps
-		sel=Select.kr(select,[sin,Lag.kr(rampup,0.01),Lag.kr(rampdn,0.01),rand,snh]);
-		Out.kr(out,sel);
+		snh=Latch.kr(WhiteNoise.kr,swing);
+		// a short lag takes the click out of the ramps' and square's jumps. the sine, tri and rand are smooth already, and a
+		// longer lag would shrink fast lfos ( 0.1 s took a quarter off a 10 Hz sine ). the snh keeps its steps
+		sel=Select.kr(select,[ sin, Lag.kr(rampup,0.01), Lag.kr(rampdn,0.01), tri, Lag.kr(square,0.01), rand, snh ]);
+		sel=Select.kr(polarity,[ sel, (sel+1)/2, (sel-1)/2 ]);
+		Out.kr(out,sel*efflevel);
 	}).add;
 
 	// an lfo-moved parameter: the base value ( 0-127, as the controls ) plus the lfos ( 63 each way at full level ) whose amts
 	// are 1, clipped to 0-127, then through the parameter's curve ( 0 lin, 1 exp, 2 a ratio from the scale in the ratios buffer )
 	// and times mul. the synth argument is mapped to out. with offset 1 it writes only the change the lfos make, for the *mod
 	// inputs of the out synth. lfos is the first of the instrument's 8 lfo buses
-	SynthDef(\parmod, { |out=0,lfos=0,amts=#[0,0,0,0,0,0,0,0],base=0,lo=0,hi=1,curve=0,mul=1,offset=0,ratios=0,nratios=1|
+	// base glides over baselag, so changes to the parameter's own value stay smooth while the synth's lag is shortened
+	SynthDef(\parmod, { |out=0,lfos=0,amts=#[0,0,0,0,0,0,0,0],base=0,lo=0,hi=1,curve=0,mul=1,offset=0,ratios=0,nratios=1,baselag=0|
 		var curved, val;
+		base=Lag.kr(base,baselag);
 		curved={ |x|
 			Select.kr(curve,[
 				x.linlin(0,127,lo,hi),
@@ -263,7 +287,8 @@
 		Out.kr(out,curved.(val)-(curved.(base)*offset));
 	}).add;
 
-	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1 |
+	// delay time changes glide over dtime_lag, shortened while an lfo moves it, as the grain synth's lags
+	SynthDef(\delay, { |in,out,send,buf1,buf2,repeats=1,dtime=1.0,dlev=0.5, moddepth=0, modrate=1, dtime_lag=1 |
 
 		var  del1a,del1b;
 		var  left,right,inp,delmod;
@@ -273,8 +298,8 @@
 		inp=inp/2;
 
 		delmod=SinOsc.kr(modrate,0,moddepth);
-		del1a = BufCombC.ar(buf1,inp[0],Lag.kr(dtime,1)+delmod,    repeats,dlev);
-		del1b = BufCombC.ar(buf2,inp[1],Lag.kr(dtime * 2,1)+delmod ,  repeats,dlev);
+		del1a = BufCombC.ar(buf1,inp[0],Lag.kr(dtime,dtime_lag)+delmod,    repeats,dlev);
+		del1b = BufCombC.ar(buf2,inp[1],Lag.kr(dtime * 2,dtime_lag)+delmod ,  repeats,dlev);
 
 		left=LPF.ar(del1a,10000);
 		right=LPF.ar(del1b,10000);
