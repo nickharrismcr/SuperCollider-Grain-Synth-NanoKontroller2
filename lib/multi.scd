@@ -60,6 +60,11 @@ ratio_buf:nil,
 clipboard:nil,
 // the patch last saved or loaded, which Quick Save saves over. nil after a reset
 patch_path:nil,
+// while a patch loads, its version ( 0 before version 2 ), else nil. see m_patch_value
+loading_version:nil,
+// controls whose parameters changed in patch version 3: the amp and lpf lfos became the phaser, disto type and tone, and
+// lpf resonance. an older patch's values for them would mean something else now, so they load at their starting values
+version3_controls:[ "SLIDER_1", "SHIFT_1+SLIDER_1", "SHIFT_2+SLIDER_1", "SLIDER_3", "SHIFT_1+SLIDER_3", "SHIFT_2+SLIDER_3" ],
 m_init: {
 	| self,gui,mappings,proto,lfo_mappings | 
 
@@ -85,6 +90,7 @@ m_init: {
 	self.lfo_mappings=lfo_mappings;
 	if ((self.proto==nil), { self.proto=proto; });
 	self.inst_count=0;
+	self.loading_version=nil;
 	// a reset or a load starts from nothing. a load sets it again once it has finished
 	self.m_set_patch_path(nil);
 	if ((self.fx_params==nil), { self.fx_params=Dictionary.new(); });
@@ -506,7 +512,7 @@ m_randomize_active: {
 	$ : mixer / sequencer setting ( inst no, name, value )
 	~ : lfo setting ( inst no, name, value )
 
-	patches from before version 2 have no # & $ or ~ lines.
+	patches from before version 2 have no # & $ or ~ lines. before version 3, slider 1 and 3's controls were the amp and lpf lfos.
 	if a vst is loaded its settings go in a second file, <patch name>.vst
 */
 m_save_patch: {
@@ -524,7 +530,7 @@ m_save_patch: {
 		// inactive instruments can have been changed by live code
 		self.list.do { | inst | inst.m_store_parameters(); };
 
-		patchfile.write("#,version,2\n");
+		patchfile.write("#,version,3\n");
 		patchfile.write("#,bpm,%\n".format(self.bpm));
 		patchfile.write("#,mute_ramp_time,%\n".format(self.mute_ramp_time));
 		patchfile.write("#,seq_step_time,%\n".format(self.inst_seq_step_time));
@@ -620,6 +626,19 @@ m_instrument_lines: {
 	lines.asArray;
 },
 //------------------------------------------------------------------------------------------------------------------------
+// a parameter value from a patch line. a patch from before version 3 gets the starting value for the controls whose
+// parameters have changed since. see version3_controls
+m_patch_value: {
+
+	| self,inst,cont,val |
+
+	if ( (self.loading_version != nil) and: { self.loading_version < 3 } and: { self.version3_controls.includesEqual(cont) } ) {
+		inst.mappings.m_get(cont)[\init]
+	} {
+		val
+	};
+},
+//------------------------------------------------------------------------------------------------------------------------
 // apply one instrument patch line ( + @ = : ? ! $ ~ ), split into fields, to inst. used by load and paste
 m_apply_instrument_line: {
 
@@ -629,7 +648,7 @@ m_apply_instrument_line: {
 	switch ( line[0],
 		"+", {
 			cont=line[2];
-			val=line[3].asInteger;
+			val=self.m_patch_value(inst,cont,line[3].asInteger);
 			inst.params.put(cont,val);
 		},
 		"@", {
@@ -646,7 +665,7 @@ m_apply_instrument_line: {
 		"=", {
 			scene=line[2].asInteger;
 			cont=line[3];
-			val=line[4].asInteger;
+			val=self.m_patch_value(inst,cont,line[4].asInteger);
 			if (( inst.scenes[scene] == nil ),{
 				inst.scenes[scene] = Dictionary.new();
 			});
@@ -750,6 +769,8 @@ m_load_patch: {
 		Log(\multi).info("Loading patch %",path);
 		Log(\multi).debug("load_patch read % lines",patch.size);
 		self.m_init(self.mygui,self.mappings,self.proto,self.lfo_mappings);
+		// until its version line says otherwise, a patch from before version 2
+		self.loading_version=0;
 		// patches saved before scales could be chosen have no scale line, and used the first one
 		self.m_set_scale(self.scales[0][0]);
 	};
@@ -770,7 +791,7 @@ m_load_patch: {
 		};
 		if (( line[0]=="#"),{
 			switch ( line[1].asSymbol,
-				\version, { version=line[2].asInteger; self.m_reset_fx(); },
+				\version, { version=line[2].asInteger; self.loading_version=version; self.m_reset_fx(); },
 				\bpm, { MyNotificationCenter.notify(\gui,\bpm_change,Array.with(line[2].asFloat)); },
 				\mute_ramp_time, { self.m_set_mute_ramp_times(line[2].asFloat); },
 				\seq_step_time, { self.m_set_seq_step_time(line[2].asFloat); },
@@ -784,6 +805,7 @@ m_load_patch: {
 			self.m_set_fx(line[1].asSymbol,line[2],line[3].asFloat);
 		});
 	};
+	self.loading_version=nil;
 	if ( patch != nil ) {
 		self.soloed=soloed ? -1;
 		self.list.do { | inst | inst.m_store_parameters(); };

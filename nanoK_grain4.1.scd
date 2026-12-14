@@ -634,10 +634,10 @@ o=OSCFunc( {
 
 },'/tr',s.addr);
 
-// the instrument lfos' outputs, for the gui's level strips
+// the posn lfo's output, for the gui's level strip
 OSCFunc( {
 	|msg|
-	g_gui.inst_lfo_levels.put(msg[2].asInteger,msg[3..5]);
+	g_gui.inst_lfo_levels.put(msg[2].asInteger,msg[3..3]);
 },'/lfolev',s.addr);
 
 OSCFunc({

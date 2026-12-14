@@ -217,7 +217,7 @@ m_init: {
 			group:4,
 			order:12,
 			name:"scan sync",
-			help:"Restart the scan at the start of its sweep, and the amp LFO, every period, in bars of 4 beats at the BPM. A dot means dotted.\nAll instruments' syncs line up on the sequencer clock",
+			help:"Restart the scan at the start of its sweep every period, in bars of 4 beats at the BPM. A dot means dotted.\nAll instruments' syncs line up on the sequencer clock",
 			// the gui shows a menu of these instead of a bar. see lib/gui/inst_param.scd
 			menu:true,
 			lastval:0,
@@ -443,15 +443,15 @@ m_init: {
 		(
 			group:9,
 			order:25,
-			name:"amp LFO level",
-			mod:( node:\grain, arg:\vol_lfo_amt, lo:0, hi:1, curve:\lin ),
-			help:"Depth of volume modulation (tremolo)",
+			name:"phaser mix",
+			mod:( node:\grain, arg:\phaser_mix, lo:0, hi:1, curve:\lin ),
+			help:"Phaser: how much of the swept sound is mixed in.\n0 is off, 127 the deepest notches",
 			lastval:0,
 			matched:false,
 			init:0,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\vol_lfo_amt,val.linlin(0,127,0,1 ));
+				inst.grain.set(\phaser_mix,val.linlin(0,127,0,1));
 			},
 			randomizable:true
 	));
@@ -459,15 +459,15 @@ m_init: {
 		(
 			group:9,
 			order:26,
-			name:"amp LFO rate",
-			mod:( node:\grain, arg:\vol_lfo_freq, lo:0.01, hi:10, curve:\exp ),
-			help:"Speed of volume modulation, 0.01 to 10 Hz",
+			name:"phaser rate",
+			mod:( node:\grain, arg:\phaser_rate, lo:0.02, hi:8, curve:\exp ),
+			help:"Speed of the phaser's sweep, 0.02 to 8 Hz",
 			lastval:0,
 			matched:false,
-			init:10,
+			init:50,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\vol_lfo_freq,val.linexp(0,127,0.01,10 ));
+				inst.grain.set(\phaser_rate,val.linexp(0,127,0.02,8));
 			},
 			randomizable:true
 	));
@@ -475,17 +475,17 @@ m_init: {
 		(
 			group:9,
 			order:27,
-			name:"amp LFO shape",
-			mod:( node:\grain, arg:\vol_lfo_shape, lo:0, hi:1, curve:\lin ),
-			help:"Shape of volume modulation.\n0 = ramp down, 64 = triangle, 127 = ramp up",
+			name:"phaser feedback",
+			mod:( node:\grain, arg:\phaser_fb, lo:0, hi:0.85, curve:\lin ),
+			help:"Phaser resonance: higher makes the sweep sharper and more ringing",
 			lastval:0,
 			matched:false,
 			init:64,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\vol_lfo_shape,val.linlin(0,127,0.0,1.0 ));
+				inst.grain.set(\phaser_fb,val.linlin(0,127,0,0.85));
 			},
-			randomizable:false
+			randomizable:true
 	));
 	self.mappings.put("SLIDER_2",
 		(
@@ -541,47 +541,50 @@ m_init: {
 		(
 			group:11,
 			order:31,
-			name:"lpf lfo level",
-			mod:( node:\grain, arg:\lpf_lfo_amt, lo:0, hi:0.99, curve:\lin ),
-			help:"Depth of low pass filter modulation",
+			name:"disto type",
+			// the gui shows a menu of these instead of a bar. see lib/gui/inst_param.scd
+			menu:true,
+			items:[ "fuzz", "fold", "tube", "crush" ],
+			help:"The kind of distortion that the distortion control blends in:\nfuzz, fold ( wavefolder ), tube ( warm overdrive ) or crush ( lo-fi )",
 			lastval:0,
 			matched:false,
 			init:0,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\lpf_lfo_amt,val.linlin(0,127,0,0.99 ));
+				var types=self[\items];
+				inst.grain.set(\disto_type,(val*(types.size-1)/127).round.clip(0,types.size-1));
 			},
-			randomizable:false
+			randomizable:true
 	));
 	self.mappings.put("SHIFT_1+SLIDER_3",
 		(
 			group:11,
 			order:32,
-			name:"lpf lfo rate",
-			mod:( node:\grain, arg:\lpf_lfo_freq, lo:0.001, hi:10, curve:\exp ),
-			help:"Speed of low pass filter modulation, 0.001 to 10 Hz",
+			name:"disto tone",
+			mod:( node:\grain, arg:\disto_tone, lo:500, hi:18000, curve:\exp ),
+			help:"Brightness of the distorted sound, 500 Hz to 18 kHz.\nTurn down to tame fold and crush",
 			lastval:0,
 			matched:false,
-			init:65,
+			init:127,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\lpf_lfo_freq,val.linexp(0,127,0.001,10));
+				inst.grain.set(\disto_tone,val.linexp(0,127,500,18000));
 			},
-			randomizable:false
+			randomizable:true
 	));
 	self.mappings.put("SHIFT_2+SLIDER_3",
 		(
 			group:11,
 			order:33,
-			name:"lpf lfo shape",
-			mod:( node:\grain, arg:\lpf_lfo_shape, lo:0, hi:1, curve:\lin ),
-			help:"Shape of low pass filter modulation.\n0 = ramp down, 64 = triangle, 127 = ramp up",
+			name:"lpf resonance",
+			mod:( node:\grain, arg:\lpf_res, lo:0, hi:1, curve:\lin ),
+			help:"Resonance of the lpf: a peak at its cutoff.\n0 is a plain low pass",
 			lastval:0,
 			matched:false,
-			init:65,
+			init:0,
 			func:{
 				|self,val,inst|
-				inst.grain.set(\lpf_lfo_shape,val.linlin(0,127,0,1.0));
+				inst.grain.set(\lpf_res,val.linlin(0,127,0,1));
 			},
 			randomizable:false
 	));

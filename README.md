@@ -22,7 +22,8 @@ It is developed and tested on Windows 10 with SuperCollider 3.13.
 - Up to 8 instruments, each with its own sample
 - 16 scenes per instrument, to store and recall its sound
 - A 16 step sequencer per instrument that plays its scenes
-- 6 LFOs per instrument, running on the server, each able to move any instrument parameter except scan sync, the instrument's mixer level, pan, LPF and sends, or another LFO's rate or level. Seven waves, polarity, tempo sync, and retriggering from the sequencer for envelopes
+- 6 LFOs per instrument, running on the server, each able to move any instrument parameter except the scan sync and disto type menus, the instrument's mixer level, pan, LPF and sends, or another LFO's rate or level. Seven waves, polarity, tempo sync, and retriggering from the sequencer for envelopes
+- Per instrument effects: four kinds of distortion (fuzz, fold, tube, crush) with a tone control, ring modulation, a resonant low pass, a phaser, delay and reverb
 - Mixer with level, low pass filter, pan, mute, solo and three effect sends
 - Patches that save everything except the Code tab
 - Recording to disk, and playing a sound file along with the instruments
@@ -330,7 +331,7 @@ The thin strip under each level shows what the LFO is doing now: zero in the mid
 #### What an LFO can move
 
 The **par** list has, in order:
-1. **The instrument's parameters**, all except scan sync.
+1. **The instrument's parameters**, all except the scan sync and disto type menus.
 2. **`mix ...`**, the instrument's mixer settings: level, pan, LPF and the three sends. The mixer's sliders don't move with the LFO.
 3. **`lfo1 rate` to `lfo6 level`**, which let one LFO move another LFO's rate or level, or its own. At full level, it moves the setting by up to 63 steps either way. Moving the rate also speeds up or slows down a synced LFO.
 
@@ -394,9 +395,9 @@ The names are the ones to use in live code. The columns show which nanoKONTROL2 
 | Knob 6 | `volume` | `ring lev` | `ring freq` |
 | Knob 7 | `delay send` | `delay mod` | `del mod rate` |
 | Knob 8 | `reverb send` | `reverb time` | `reverb damp` |
-| Slider 1 | `amp LFO level` | `amp LFO rate` | `amp LFO shape` |
+| Slider 1 | `phaser mix` | `phaser rate` | `phaser feedback` |
 | Slider 2 | `posn lfo level` | `posn lfo rate` | `posn lfo shape` |
-| Slider 3 | `lpf lfo level` | `lpf lfo rate` | `lpf lfo shape` |
+| Slider 3 | `disto type` | `disto tone` | `lpf resonance` |
 | Slider 4 | `scan rate` | `scan shape` | `scan width` |
 | Slider 5 | `duration jitter` | `pan jitter` | |
 | Slider 7 | `delay time` | `delay repeats` | |
@@ -405,8 +406,10 @@ Good ones to start with:
 
 - **position** chooses which part of the sample you hear, and **scan width** and **scan rate** sweep through it.
 - **scan sync** restarts the sweep from its start every period, or never with `off`. The period is in bars of 4 beats at the BPM: `1` is a bar, `1/4` a beat and `1/16` a sixteenth note, and a dot means dotted. These aren't the sequencer's step lengths, where `1` is half a beat. Every instrument's restarts fall on the same sequencer clock, so different periods line up: `2` and `4` restart together every `4`. A sweep slower than the period never reaches the right of the scan width. With the **ramp down** scan shape the sweep starts at the right.
-- **scan sync** also restarts the **amp LFO**, for a volume envelope every period: **ramp down** for a hit that fades, **ramp up** for a swell, **triangle** for both. Set **amp LFO rate** so one cycle fits in the period, or the envelope is cut off before it ends.
-- The **amp**, **posn** and **lpf** LFO boxes each have a thin strip along the bottom showing the LFO's output now: zero in the middle, full level at the ends.
+- The **posn** LFO box has a thin strip along the bottom showing the LFO's output now: zero in the middle, full level at the ends. For tremolo, filter sweeps and the like, use the [LFOs](#lfos) tab.
+- **distortion** blends in the kind chosen in **disto type**: `fuzz` (hard and buzzy), `fold` (a wavefolder: smooth, then metallic as you turn it up), `tube` (warm overdrive) or `crush` (lo-fi: fewer samples and bits). **disto tone** darkens the distorted sound only. Turn it down to tame fold and crush.
+- **lpf resonance** adds a peak at the **lpf** cutoff. It turns the rest down a little, like an analogue filter. At 0 the filter is a plain low pass.
+- **phaser mix** sweeps notches through the sound: 0 is off. **phaser rate** sets the sweep's speed, and **phaser feedback** makes it sharper and more ringing. The left and right sides sweep a quarter cycle apart.
 - **grain rate** and **grain duration** set the texture, from separate clicks to a smooth drone.
 - **pitch** moves in steps of the scale chosen in the **Scale** menu at the top of the window.
 - The **jitter** parameters add randomness.
@@ -422,6 +425,7 @@ Good ones to start with:
 - **The sample itself isn't saved, only its location.** Keep samples where they are.
 - **A VST effect's settings go in a second file**, `<patch name>.vst`. Keep the two files together, and load the patch file, not the `.vst` one. The VST opens once the samples have loaded, which takes a few seconds with long samples: the post window says `Loaded VST` when it's ready.
 - **Loading replaces all the current instruments.** If one of the patch's samples is missing, loading stops there, and the instruments you had are gone.
+- **Patches saved before the phaser was added** load with the phaser, disto type, disto tone and lpf resonance at their starting values: those controls used to be the amp and lpf LFOs. An LFO that pointed at one of those LFOs moves nothing.
 - Patches from older versions still load.
 
 The file format is described above `m_save_patch` in `lib/multi.scd`.

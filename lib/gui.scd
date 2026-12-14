@@ -34,7 +34,7 @@ fx3panel:nil,
 codepanel:nil,
 lfoparams:nil,
 lfopanel:nil,
-// level strips: the 8 on the lfo tab, and the amp, posn and lpf lfos' on the instrument tab
+// level strips: the 8 on the lfo tab, and the posn lfo's on the instrument tab
 lfo_strips:nil,
 inst_lfo_strips:nil,
 // instrument id -> [ amp, posn, lpf ] lfo values, -1 to 1, as the grain synths last sent them
@@ -89,7 +89,7 @@ m_init: {
 	self.fx2params=Dictionary.new();
 	self.lfoparams=Dictionary.new();
 	self.lfo_strips=Array.newClear(8);
-	self.inst_lfo_strips=Array.newClear(3);
+	self.inst_lfo_strips=Array.newClear(1);
 	self.inst_lfo_levels=Dictionary.new();
 	self.grain_window_pending=IdentitySet.new;
 	self.mappings=mappings;
@@ -656,7 +656,7 @@ m_update_lfo_strips: {
 	if ( (inst != nil) && self.win.isClosed.not ) {
 		switch ( self.mode,
 			0, {
-				var levels=self.inst_lfo_levels.at(inst.id) ? [ 0,0,0 ];
+				var levels=self.inst_lfo_levels.at(inst.id) ? [ 0 ];
 				self.inst_lfo_strips.do { |strip,i| strip !? { strip.updateit(levels[i]) } };
 			},
 			4, {

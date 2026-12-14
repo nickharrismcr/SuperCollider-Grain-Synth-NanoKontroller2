@@ -38,10 +38,15 @@
 			vol_lfo_amt=0.0,
 			vol_lfo_freq=0.0,
 			disto_amt=0.0,
-			vol_lfo_shape=0.5,
-			lpf_lfo_amt=0.0,
-			lpf_lfo_freq=1.0,
-			lpf_lfo_shape=0.5,
+			// 0 fuzz, 1 fold, 2 tube, 3 crush. tone is the cutoff of a low pass on the distorted sound only
+			disto_type=0,
+			disto_tone=18000,
+			// 0 is a plain low pass, 1 the most resonant
+			lpf_res=0,
+			// phaser: dry/wet 0-1, sweep rate in Hz, feedback 0-0.85
+			phaser_mix=0,
+			phaser_rate=0.2,
+			phaser_fb=0.4,
 			mute_level=1.0,
 			mute_time_up=0.01,
 			mute_time_down=0.01,
@@ -56,8 +61,8 @@
 
 			var mix, clk, durmod,slowclk, l_sig,r_sig,length,frames,spos, scan, linscan, lfoscan,pitch;
 			var lpfsig, hpfsig,tratemod,panleft,panright, pos_lforand, pos_lfosaw;
-			var ring, ringmix, amplfo,lpflfo, lpff, lag_mute_level, disto_l,disto_r,outmix, sendonesig,sendtwosig;
-			var scanphase, scanwid, poslag, volphase, volwid;
+			var ring, ringmix, lpff, lag_mute_level, disto, outmix, sendonesig,sendtwosig;
+			var scanphase, scanwid, poslag, rq, phin, phsig, phfreq, phcoef;
 
 			tratemod=Lag.kr(trate,trate_lag)+LFNoise2.kr(trate).range(0,grate_jit*6);
 			clk = Impulse.kr(tratemod);
@@ -81,16 +86,9 @@
 			spos= scan * length;
 			panleft= -1 + (TRand.kr(0,2,clk)*panwidth);
 			panright= 1 - (TRand.kr(0,2,clk)*panwidth);
-			// shaped like VarSaw( vol_lfo_freq, 0, vol_lfo_shape ), restarted by a sync like the scan.
-			// the short lag stops its jumps ( a sync, or the end of a ramp ) clicking
-			volphase=Phasor.kr(t_sync,vol_lfo_freq*ControlDur.ir,0,1,0);
-			volwid=vol_lfo_shape.clip(0,1);
-			amplfo=Select.kr(volphase < volwid,[ (1-volphase)/(1-volwid).max(0.0001), volphase/volwid.max(0.0001) ]);
-			amplfo=Lag.kr(((amplfo*2-1)*vol_lfo_amt)+1,0.005);
-			lpflfo=VarSaw.kr(lpf_lfo_freq,0,lpf_lfo_shape,mul:lpf_lfo_amt, add:1.1);
 			SendTrig.kr(slowclk,id,scan*frames);
-			// the amp, posn and lpf lfos' outputs, -1 to 1 at full level, for the gui's level strips
-			SendReply.kr(Impulse.kr(20),'/lfolev',[ amplfo-1, lfoscan/0.1, lpflfo-1.1 ],id);
+			// the posn lfo's output, -1 to 1 at full level, for the gui's level strip
+			SendReply.kr(Impulse.kr(20),'/lfolev',[ lfoscan/0.1 ],id);
 
 			l_sig=TGrains2.ar(2,
 				clk,
@@ -114,19 +112,43 @@
 				grain_att,
 				grain_rel
 			);
-			disto_l=Limiter.ar(l_sig*20.0*disto_amt, 0.1,0.001).distort;
-			disto_r=Limiter.ar(r_sig*20.0*disto_amt, 0.1,0.001).distort;
-			disto_l=Normalizer.ar(disto_l,0.5)*3;
-			disto_r=Normalizer.ar(disto_r,0.5)*3;
-			l_sig = SelectX.ar( disto_amt,[l_sig,disto_l]);
-			r_sig = SelectX.ar( disto_amt,[r_sig,disto_r]);
+			// distortion, blended in by disto_amt. the types are scaled to be roughly as loud as fuzz at full amount
+			disto={
+				|sig|
+				var types=[
+					// fuzz: hard limited, then normalized
+					Normalizer.ar(Limiter.ar(sig*20.0*disto_amt,0.1,0.001).distort,0.5)*3,
+					// fold: an oversampled wavefolder, folding more as the amount goes up
+					OSFold4.ar(sig*(1+(disto_amt*12)),-1,1)*1.3,
+					// tube: asymmetric soft clipping, warm overdrive
+					LeakDC.ar(((sig*(1+(disto_amt*30)))+0.3).tanh-0.3.tanh)*0.85,
+					// crush: fewer samples a second and fewer bits as the amount goes up. at few bits it adds a dc offset
+					LeakDC.ar(Decimator.ar(sig,disto_amt.linexp(0,1,44100,1500),disto_amt.linlin(0,1,16,3)))*1.5
+				];
+				SelectX.ar(disto_amt,[ sig, LPF.ar(Select.ar(disto_type,types),Lag.kr(disto_tone,0.05)) ]);
+			};
+			l_sig=disto.(l_sig);
+			r_sig=disto.(r_sig);
 
-			mix=Mix.ar([ l_sig, r_sig ])*amplfo;
+			mix=Mix.ar([ l_sig, r_sig ]);
 			ring=DiodeRingMod.ar(mix,SinOsc.ar(ringmod_freq));
 			ringmix=SelectX.ar(ringmod_lev,[ mix, ring ]);
-			lpff=Clip.kr(2*lpflfo*Lag.kr(lpf,lpf_lag),1,20000);
-			lpfsig=LPF.ar(ringmix,Lag.kr(lpff,lpf_lag));
+			lpff=Clip.kr(2*Lag.kr(lpf,lpf_lag),1,20000);
+			// a resonant low pass. at lpf_res 0 its rq of 1.414 makes it the same as a plain LPF; the resonant
+			// peak is partly made up for by turning the rest down, like an analogue filter. BLowPass, not RLPF,
+			// which runs away near the top of the range
+			rq=1.414*((0.1/1.414)**Lag.kr(lpf_res.clip(0,1),0.05));
+			lpfsig=BLowPass.ar(ringmix,Lag.kr(lpff,lpf_lag).min(SampleRate.ir*0.45),rq)*(rq/1.414).sqrt;
 			hpfsig=HPF.ar(lpfsig,Lag.kr(hpf,hpf_lag));
+			// phaser: 6 allpass stages swept by an lfo, a quarter cycle apart left and right, with feedback, mixed
+			// with the dry sound to make moving notches
+			phin=hpfsig+(LocalIn.ar(2)*Lag.kr(phaser_fb,0.05));
+			phfreq=SinOsc.kr(phaser_rate,[ 0,pi/2 ]).range(0,1).linexp(0,1,150,5000);
+			phcoef=((pi*phfreq/SampleRate.ir).tan-1)/((pi*phfreq/SampleRate.ir).tan+1);
+			phsig=phin;
+			6.do { phsig=FOS.ar(phsig,phcoef,1,phcoef.neg) };
+			LocalOut.ar(phsig);
+			hpfsig=(hpfsig+(phsig*Lag.kr(phaser_mix,0.05)))/(1+Lag.kr(phaser_mix,0.05));
 			lag_mute_level=LagUD.kr(mute_level,mute_time_up,mute_time_down);
 
 			outmix=hpfsig*amp*master_amp*lag_mute_level;

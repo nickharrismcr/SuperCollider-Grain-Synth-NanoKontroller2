@@ -169,6 +169,11 @@
         // the blank menu entry (or a blank patch value) means no target
         if ( target_param.isKindOf(Symbol) ) { target_param=target_param.asString };
         if ( target_param.isString.not or: { target_param == " " } ) { target_param="" };
+        // a parameter that no longer exists ( like amp LFO level, in an older patch ) means no target
+        if ( (target_param != "") and: { self.m_mod_spec(target_param) == nil } ) {
+            Log(\modulator).warning("inst id % : lfo % can't move [%], so it moves nothing",self.parent_inst.id,index+1,target_param);
+            target_param="";
+        };
         old=self.lfos[index].target_param;
         if ( old != target_param ) {
             self.lfos[index].target_param=target_param;

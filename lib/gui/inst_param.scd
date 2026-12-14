@@ -2,8 +2,8 @@
     |gui|
 
     var l_panel,l_counter, l_cont_list;
-    // the instrument lfos' level controls, in the order the grain synth sends their values
-    var l_lfo_levels=[ "amp LFO level","posn lfo level","lpf lfo level" ], l_strip_index, l_last_title, l_last_bar;
+    // the instrument lfo's level control, in the order the grain synth sends their values
+    var l_lfo_levels=[ "posn lfo level" ], l_strip_index, l_last_title, l_last_bar;
 
     // controllers are in a dictionary, which is unordered.
 	// we need to sort them by the controllers \order property before adding to the guinst.
@@ -43,7 +43,8 @@
 
 		// a menu parameter's choices are spread evenly over 0-127. it has no number box or bar
 		if ( l_controller[\menu] == true ) {
-			var l_items=gui.multi.proto.sync_periods.collect(_[0]), l_menu;
+			// the mapping's own choices, or for scan sync its periods
+			var l_items=l_controller[\items] ?? { gui.multi.proto.sync_periods.collect(_[0]) }, l_menu;
 			l_menu=(
 				view:PopUpMenu(l_panel,110@20),
 				updateit:{ |self,v| { self.view.value=(v*(l_items.size-1)/127).round.clip(0,l_items.size-1) }.defer },
