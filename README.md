@@ -294,6 +294,7 @@ The thin strip under each level shows what the LFO is doing now: zero in the mid
 | **par** | A parameter | What the LFO moves. See [What an LFO can move](#what-an-lfo-can-move) |
 | **wave** | `sine`, `ramp up`, `ramp down`, `tri`, `square`, `rand`, `snh` | The shape. See [Waves](#waves) |
 | **width** | 0–127 | Changes the shape of `tri` and `square` only |
+| **slew** | 0–127 | Limits how fast the output can move. 0 is no limit. Higher values turn jumps into slopes, up to 5 seconds for a full swing at 127. See [Waves](#waves) |
 | **pol** | `bi`, `up`, `down` | `bi` swings both ways around the parameter's value. `up` moves it only above, `down` only below |
 | **rate** | 0–127 | Speed, from one cycle every 100 seconds up to 10 cycles a second. 64 is about one cycle every 3 seconds. Not used while **sync** is on |
 | **sync** | `off`, `1/16` to `16` | Ties one cycle to a length at the BPM. See [Sync and phase](#sync-and-phase) |
@@ -311,6 +312,8 @@ The thin strip under each level shows what the LFO is doing now: zero in the mid
 | `square` | Jumps between high and low. **width** sets how much of each cycle it stays high |
 | `rand` | Swings smoothly like `sine`, but each swing goes to a random point. It changes direction twice per cycle |
 | `snh` | Sample and hold: jumps to a random value twice per cycle |
+
+**slew** smooths any wave by limiting how fast it can move. It turns `square` into a trapezoid, the ramps' jumps into slopes, and `snh` into gliding random steps. A fast LFO with a lot of slew can't reach its peaks, so it also gets smaller.
 
 #### Sync and phase
 
@@ -341,6 +344,7 @@ A new instrument's LFOs don't move anything until you choose a **par** and turn 
 - **par:** none
 - **wave:** `sine`
 - **width:** 64
+- **slew:** 0
 - **pol:** `bi`
 - **rate:** 64
 - **sync:** `off`
@@ -485,7 +489,7 @@ Pdef(\pos).stop;
 
 For `param`, use:
 
-- **`\mset`:** any name in [Instrument parameters](#instrument-parameters), or an LFO setting. `lfo1par` is LFO 1's parameter, and `lfo1wave` (`"sine"`, `"ramp up"`, `"ramp down"`, `"tri"`, `"square"`, `"rand"` or `"snh"`), `lfo1width` (0-127), `lfo1pol` (`"bi"`, `"up"` or `"down"`), `lfo1rate`, `lfo1sync` (`"off"` or a length from the sync menu, such as `"1/4"`), `lfo1phase` (0-127), `lfo1retrig` (`"off"`, `"step"` or `"1 shot"`) and `lfo1lev` are its other settings. The rest are `lfo2par` to `lfo6lev`.
+- **`\mset`:** any name in [Instrument parameters](#instrument-parameters), or an LFO setting. `lfo1par` is LFO 1's parameter, and `lfo1wave` (`"sine"`, `"ramp up"`, `"ramp down"`, `"tri"`, `"square"`, `"rand"` or `"snh"`), `lfo1width` (0-127), `lfo1slew` (0-127), `lfo1pol` (`"bi"`, `"up"` or `"down"`), `lfo1rate`, `lfo1sync` (`"off"` or a length from the sync menu, such as `"1/4"`), `lfo1phase` (0-127), `lfo1retrig` (`"off"`, `"step"` or `"1 shot"`) and `lfo1lev` are its other settings. The rest are `lfo2par` to `lfo6lev`.
 - **`\mfx2`:** `FX level`, `length`, `lpf`, `feedback`, `sep`, `hpf`, `rev send` or `VST fx send`.
 
 **Don't use the variables `s`, `t`, `x`, `o` or `f` in your own code.** The app uses them, and changing `t`, for example, breaks the BPM control. Names that start with `~` are safe, apart from `~x`.

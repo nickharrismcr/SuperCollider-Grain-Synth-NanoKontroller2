@@ -25,7 +25,7 @@
 
 		// a panel for each lfo, a row for each setting: its name, its value and its control
 		if ((l_counter == 0 ), {
-			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,156,260)).background_(gui.darkorange);
+			l_panel=CompositeView.new(gui.lfopanel,Rect(0,0,156,284)).background_(gui.darkorange);
 			l_panel.decorator=FlowLayout(l_panel.bounds);
 			l_text=StaticText.new(l_panel,148@20 ).background_(Color.gray(0.1)).stringColor_(Color.white).align_(\center);
 			l_text.font = Font("Monaco",10);
@@ -38,6 +38,7 @@
 				"par", { "The parameter this LFO changes.\nThe mix entries move the instrument's mixer settings,\nand lfo1 rate to lfo6 level move another LFO ( or this one ).\nChoose the blank entry for none" },
 				"wave", { "Shape of the LFO.\ntri and square take their shape from the width.\nrand = smooth swings to random peaks, snh = stepped random.\nBoth change twice per cycle" },
 				"width", { "For tri, where in the cycle it peaks: 0 = a falling ramp, 64 = a triangle, 127 = a rising ramp.\nFor square, how much of the cycle it stays high" },
+				"slew", { "Slew limiting: how fast the LFO's output can move.\n0 = no limit. Higher turns jumps ( square, snh, ramps ) into slopes,\nup to 5 seconds for a full swing at 127. Also shrinks fast LFOs" },
 				"pol", { "Polarity. bi = swings both ways about the parameter's value,\nup = only above it, down = only below it" },
 				"rate", { "Speed of the LFO, from one cycle every 100 seconds up to 10 cycles a second.\nEach step up speeds it up by the same proportion.\nNot used while the LFO is synced" },
 				"sync", { "Lock the LFO to the BPM: one cycle lasts this long, in bars of 4 beats.\nt = triplet, a dot means dotted. Cycles start in step with the sequencers.\noff = use the rate" },
@@ -55,7 +56,7 @@
 			l_text.string_("%".format(l_controller[\init]));
 			l_text.toolTip_(l_help);
 			l_text.font = Font("Monaco",10);
-			// the numbers of the bars ( width, rate, phase and level ) step: from the value shown, sent as the bar does
+			// the numbers of the bars ( width, slew, rate, phase and level ) step: from the value shown, sent as the bar does
 			if ( l_type != "menu" ) {
 				l_text.toolTip_(l_help ++ "\nClick: step down\nRight click: step up");
 				l_text.mouseDownAction={
@@ -103,8 +104,8 @@
 		});
 		
 		l_counter = l_counter + 1;
-		// ten mappings to each lfo: a blank ( the panel's heading ), then par, wave, width, pol, rate, sync, phase, retrig and lev
-		if ((l_counter == 10 ), { l_counter = 0; } );
+		// eleven mappings to each lfo: a blank ( the panel's heading ), then par, wave, width, slew, pol, rate, sync, phase, retrig and lev
+		if ((l_counter == 11 ), { l_counter = 0; } );
 
 	});
 	gui.lfopanel.visible_(false);

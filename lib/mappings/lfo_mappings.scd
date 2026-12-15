@@ -57,8 +57,8 @@ Proto({
 		(
 			group:1,
 			order:5,
-			name:"lfo1pol",
-			type:"menu",
+			name:"lfo1slew",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -68,8 +68,8 @@ Proto({
 		(
 			group:1,
 			order:6,
-			name:"lfo1rate",
-			type:"",
+			name:"lfo1pol",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -79,8 +79,8 @@ Proto({
 		(
 			group:1,
 			order:7,
-			name:"lfo1sync",
-			type:"menu",
+			name:"lfo1rate",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -90,8 +90,8 @@ Proto({
 		(
 			group:1,
 			order:8,
-			name:"lfo1phase",
-			type:"",
+			name:"lfo1sync",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -101,8 +101,8 @@ Proto({
 		(
 			group:1,
 			order:9,
-			name:"lfo1retrig",
-			type:"menu",
+			name:"lfo1phase",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -112,8 +112,8 @@ Proto({
 		(
 			group:1,
 			order:10,
-			name:"lfo1lev",
-			type:"",
+			name:"lfo1retrig",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -121,9 +121,9 @@ Proto({
 	));
     ~mappings.put("11",
 		(
-			group:2,
+			group:1,
 			order:11,
-			name:"",
+			name:"lfo1lev",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -134,8 +134,8 @@ Proto({
 		(
 			group:2,
 			order:12,
-			name:"lfo2par",
-			type:"menu",
+			name:"",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -145,7 +145,7 @@ Proto({
 		(
 			group:2,
 			order:13,
-			name:"lfo2wave",
+			name:"lfo2par",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -156,8 +156,8 @@ Proto({
 		(
 			group:2,
 			order:14,
-			name:"lfo2width",
-			type:"",
+			name:"lfo2wave",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -167,8 +167,8 @@ Proto({
 		(
 			group:2,
 			order:15,
-			name:"lfo2pol",
-			type:"menu",
+			name:"lfo2width",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -178,7 +178,7 @@ Proto({
 		(
 			group:2,
 			order:16,
-			name:"lfo2rate",
+			name:"lfo2slew",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -189,7 +189,7 @@ Proto({
 		(
 			group:2,
 			order:17,
-			name:"lfo2sync",
+			name:"lfo2pol",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -200,7 +200,7 @@ Proto({
 		(
 			group:2,
 			order:18,
-			name:"lfo2phase",
+			name:"lfo2rate",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -211,7 +211,7 @@ Proto({
 		(
 			group:2,
 			order:19,
-			name:"lfo2retrig",
+			name:"lfo2sync",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -222,7 +222,7 @@ Proto({
 		(
 			group:2,
 			order:20,
-			name:"lfo2lev",
+			name:"lfo2phase",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -231,10 +231,10 @@ Proto({
 	));
     ~mappings.put("21",
 		(
-			group:3,
+			group:2,
 			order:21,
-			name:"",
-			type:"",
+			name:"lfo2retrig",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -242,10 +242,10 @@ Proto({
 	));
     ~mappings.put("22",
 		(
-			group:3,
+			group:2,
 			order:22,
-			name:"lfo3par",
-			type:"menu",
+			name:"lfo2lev",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -255,8 +255,8 @@ Proto({
 		(
 			group:3,
 			order:23,
-			name:"lfo3wave",
-			type:"menu",
+			name:"",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -266,8 +266,8 @@ Proto({
 		(
 			group:3,
 			order:24,
-			name:"lfo3width",
-			type:"",
+			name:"lfo3par",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -277,7 +277,7 @@ Proto({
 		(
 			group:3,
 			order:25,
-			name:"lfo3pol",
+			name:"lfo3wave",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -288,7 +288,7 @@ Proto({
 		(
 			group:3,
 			order:26,
-			name:"lfo3rate",
+			name:"lfo3width",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -299,8 +299,8 @@ Proto({
 		(
 			group:3,
 			order:27,
-			name:"lfo3sync",
-			type:"menu",
+			name:"lfo3slew",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -310,8 +310,8 @@ Proto({
 		(
 			group:3,
 			order:28,
-			name:"lfo3phase",
-			type:"",
+			name:"lfo3pol",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -321,8 +321,8 @@ Proto({
 		(
 			group:3,
 			order:29,
-			name:"lfo3retrig",
-			type:"menu",
+			name:"lfo3rate",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -332,8 +332,8 @@ Proto({
 		(
 			group:3,
 			order:30,
-			name:"lfo3lev",
-			type:"",
+			name:"lfo3sync",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -341,9 +341,9 @@ Proto({
 	));
     ~mappings.put("31",
 		(
-			group:4,
+			group:3,
 			order:31,
-			name:"",
+			name:"lfo3phase",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -352,9 +352,9 @@ Proto({
 	));
     ~mappings.put("32",
 		(
-			group:4,
+			group:3,
 			order:32,
-			name:"lfo4par",
+			name:"lfo3retrig",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -363,10 +363,10 @@ Proto({
 	));
     ~mappings.put("33",
 		(
-			group:4,
+			group:3,
 			order:33,
-			name:"lfo4wave",
-			type:"menu",
+			name:"lfo3lev",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -376,7 +376,7 @@ Proto({
 		(
 			group:4,
 			order:34,
-			name:"lfo4width",
+			name:"",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -387,7 +387,7 @@ Proto({
 		(
 			group:4,
 			order:35,
-			name:"lfo4pol",
+			name:"lfo4par",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -398,8 +398,8 @@ Proto({
 		(
 			group:4,
 			order:36,
-			name:"lfo4rate",
-			type:"",
+			name:"lfo4wave",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -409,8 +409,8 @@ Proto({
 		(
 			group:4,
 			order:37,
-			name:"lfo4sync",
-			type:"menu",
+			name:"lfo4width",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -420,7 +420,7 @@ Proto({
 		(
 			group:4,
 			order:38,
-			name:"lfo4phase",
+			name:"lfo4slew",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -431,7 +431,7 @@ Proto({
 		(
 			group:4,
 			order:39,
-			name:"lfo4retrig",
+			name:"lfo4pol",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -442,7 +442,7 @@ Proto({
 		(
 			group:4,
 			order:40,
-			name:"lfo4lev",
+			name:"lfo4rate",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -451,10 +451,10 @@ Proto({
 	));
     ~mappings.put("41",
 		(
-			group:5,
+			group:4,
 			order:41,
-			name:"",
-			type:"",
+			name:"lfo4sync",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -462,10 +462,10 @@ Proto({
 	));
     ~mappings.put("42",
 		(
-			group:5,
+			group:4,
 			order:42,
-			name:"lfo5par",
-			type:"menu",
+			name:"lfo4phase",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -473,9 +473,9 @@ Proto({
 	));
     ~mappings.put("43",
 		(
-			group:5,
+			group:4,
 			order:43,
-			name:"lfo5wave",
+			name:"lfo4retrig",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -484,9 +484,9 @@ Proto({
 	));
     ~mappings.put("44",
 		(
-			group:5,
+			group:4,
 			order:44,
-			name:"lfo5width",
+			name:"lfo4lev",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -497,8 +497,8 @@ Proto({
 		(
 			group:5,
 			order:45,
-			name:"lfo5pol",
-			type:"menu",
+			name:"",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -508,8 +508,8 @@ Proto({
 		(
 			group:5,
 			order:46,
-			name:"lfo5rate",
-			type:"",
+			name:"lfo5par",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -519,7 +519,7 @@ Proto({
 		(
 			group:5,
 			order:47,
-			name:"lfo5sync",
+			name:"lfo5wave",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -530,7 +530,7 @@ Proto({
 		(
 			group:5,
 			order:48,
-			name:"lfo5phase",
+			name:"lfo5width",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -541,8 +541,8 @@ Proto({
 		(
 			group:5,
 			order:49,
-			name:"lfo5retrig",
-			type:"menu",
+			name:"lfo5slew",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -552,8 +552,8 @@ Proto({
 		(
 			group:5,
 			order:50,
-			name:"lfo5lev",
-			type:"",
+			name:"lfo5pol",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -561,9 +561,9 @@ Proto({
 	));
     ~mappings.put("51",
 		(
-			group:6,
+			group:5,
 			order:51,
-			name:"",
+			name:"lfo5rate",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -572,9 +572,9 @@ Proto({
 	));
     ~mappings.put("52",
 		(
-			group:6,
+			group:5,
 			order:52,
-			name:"lfo6par",
+			name:"lfo5sync",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -583,10 +583,10 @@ Proto({
 	));
     ~mappings.put("53",
 		(
-			group:6,
+			group:5,
 			order:53,
-			name:"lfo6wave",
-			type:"menu",
+			name:"lfo5phase",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -594,10 +594,10 @@ Proto({
 	));
     ~mappings.put("54",
 		(
-			group:6,
+			group:5,
 			order:54,
-			name:"lfo6width",
-			type:"",
+			name:"lfo5retrig",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -605,10 +605,10 @@ Proto({
 	));
     ~mappings.put("55",
 		(
-			group:6,
+			group:5,
 			order:55,
-			name:"lfo6pol",
-			type:"menu",
+			name:"lfo5lev",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -618,7 +618,7 @@ Proto({
 		(
 			group:6,
 			order:56,
-			name:"lfo6rate",
+			name:"",
 			type:"",
 			lastval:0,
 			matched:false,
@@ -629,7 +629,7 @@ Proto({
 		(
 			group:6,
 			order:57,
-			name:"lfo6sync",
+			name:"lfo6par",
 			type:"menu",
 			lastval:0,
 			matched:false,
@@ -640,8 +640,8 @@ Proto({
 		(
 			group:6,
 			order:58,
-			name:"lfo6phase",
-			type:"",
+			name:"lfo6wave",
+			type:"menu",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -651,8 +651,8 @@ Proto({
 		(
 			group:6,
 			order:59,
-			name:"lfo6retrig",
-			type:"menu",
+			name:"lfo6width",
+			type:"",
 			lastval:0,
 			matched:false,
 			init:127,
@@ -662,6 +662,72 @@ Proto({
 		(
 			group:6,
 			order:60,
+			name:"lfo6slew",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("61",
+		(
+			group:6,
+			order:61,
+			name:"lfo6pol",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("62",
+		(
+			group:6,
+			order:62,
+			name:"lfo6rate",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("63",
+		(
+			group:6,
+			order:63,
+			name:"lfo6sync",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("64",
+		(
+			group:6,
+			order:64,
+			name:"lfo6phase",
+			type:"",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("65",
+		(
+			group:6,
+			order:65,
+			name:"lfo6retrig",
+			type:"menu",
+			lastval:0,
+			matched:false,
+			init:127,
+			func:nil,
+	));
+    ~mappings.put("66",
+		(
+			group:6,
+			order:66,
 			name:"lfo6lev",
 			type:"",
 			lastval:0,

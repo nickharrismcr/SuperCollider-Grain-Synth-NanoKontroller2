@@ -260,7 +260,7 @@
 	// oneshot 1 runs one cycle after each t_reset and holds its end, like an envelope.
 	// lfos is the first of the instrument's 8 lfo buses: ratemods and levmods have a 1 for each lfo moving this one's rate
 	// or level, as an lfo moves a parameter, 63 steps of 127 each way at full level
-	SynthDef(\lfo, {|out,lfos=0,rate=1,level=1,select=0,width=0.5,polarity=0,oneshot=0,t_reset=0,phase_offset=0,
+	SynthDef(\lfo, {|out,lfos=0,rate=1,level=1,select=0,width=0.5,polarity=0,oneshot=0,t_reset=0,phase_offset=0,slew=0,
 		ratemods=#[0,0,0,0,0,0,0,0],levmods=#[0,0,0,0,0,0,0,0]|
 		
 		var ins,effrate,efflevel,phase,wid,sin,rampup,rampdn,tri,square,rand,snh,sel,swing,half,peak,from;
@@ -293,6 +293,9 @@
 		// a short lag takes the click out of the ramps' and square's jumps. the sine, tri and rand are smooth already, and a
 		// longer lag would shrink fast lfos ( 0.1 s took a quarter off a 10 Hz sine ). the snh keeps its steps
 		sel=Select.kr(select,[ sin, Lag.kr(rampup,0.01), Lag.kr(rampdn,0.01), tri, Lag.kr(square,0.01), rand, snh ]);
+		// slew limiting: slew is the time in seconds the output takes to move from -1 to 1 at most, so jumps become
+		// ramps and fast lfos get smaller. 0 is no limit
+		sel=Select.kr(slew > 0,[ sel, Slew.kr(sel,2/slew.max(0.0001),2/slew.max(0.0001)) ]);
 		sel=Select.kr(polarity,[ sel, (sel+1)/2, (sel-1)/2 ]);
 		Out.kr(out,sel*efflevel);
 	}).add;

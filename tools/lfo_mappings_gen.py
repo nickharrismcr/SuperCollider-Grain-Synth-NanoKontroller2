@@ -1,4 +1,4 @@
-# prints the ~mappings.put entries of lib/mappings/lfo_mappings.scd : ten rows for each of 6 lfos.
+# prints the ~mappings.put entries of lib/mappings/lfo_mappings.scd : eleven rows for each of 6 lfos.
 # the first row of each has no name, and leaves a gap above the lfo's panel
 template="""    ~mappings.put("%s",
 		(
@@ -12,7 +12,7 @@ template="""    ~mappings.put("%s",
 			func:nil,
 	));"""
 
-rows=["","par","wave","width","pol","rate","sync","phase","retrig","lev"]
+rows=["","par","wave","width","slew","pol","rate","sync","phase","retrig","lev"]
 i=0
 for col in range(1,7):
     for row in rows:
